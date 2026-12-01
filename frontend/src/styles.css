@@ -1,0 +1,31 @@
+/*
+ * Fonts are bundled locally (no external CDN request), mirroring the self-hosted
+ * next/font setup this app used before the Vite migration.
+ */
+@import "@fontsource-variable/vazirmatn/wght.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-700.css";
+@import "tailwindcss";
+
+:root {
+  --font-vazirmatn: "Vazirmatn Variable", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    background-color: #0b0f17;
+    color: #f1f5f9;
+    font-family: var(--font-vazirmatn), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .font-mono {
+    font-family: var(--font-vazirmatn), var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -1,0 +1,10 @@
+# Build context for the backend image is ./backend.
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+tests
+venv
+.venv
+.env
+.env.*

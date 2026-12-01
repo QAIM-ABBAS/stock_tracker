@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# Test-only dependencies (the API tests drive FastAPI's TestClient over httpx).
+pytest>=8.0
+httpx>=0.27

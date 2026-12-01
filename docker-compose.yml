@@ -1,0 +1,86 @@
+# Production-shaped stack: PostgreSQL + FastAPI + static nginx frontend.
+#
+# TLS is terminated by the *host* nginx (see deploy/README.md), so this stack
+# publishes the frontend on loopback only: ports 80/443 stay free for certbot and
+# there is exactly one place where certificates live.
+#
+#   cp .env.example .env      # then set POSTGRES_PASSWORD + JWT_SECRET
+#   docker compose up -d --build
+#   curl http://127.0.0.1:8080/api/health
+name: portfolio-tracker
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-portfolio}
+      # URL-safe characters only: the value is interpolated into DATABASE_URL below.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-portfolio}
+      TZ: Asia/Tehran
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Inside the network the database host is the `postgres` service, never
+      # localhost, so this deliberately overrides the DATABASE_URL from .env.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-portfolio}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-portfolio}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # No host port: the frontend nginx is the only entry point, and it proxies
+    # /api/ to this service over the Compose network.
+    expose:
+      - "8000"
+    stop_grace_period: 15s
+    # Overrides the image healthcheck with a longer start period: first boot runs
+    # migrations and the seed before the API answers.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Published on loopback only; the host nginx proxies https://<domain> here.
+    # Change FRONTEND_PORT in .env if 8080 is taken on the host.
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgdata:
