@@ -40,8 +40,8 @@ PostgreSQL and the frontend in the root `docker-compose.yml` — see `deploy/REA
 | --- | --- | --- |
 | GET/POST | `/api/auth` | `login`, `demo`, `register`, `logout`, `refresh`, `change_password` |
 | GET | `/api/portfolio` | `?refresh=true` re-fetches TSETMC quotes |
-| POST | `/api/portfolio` | `manual_price`, `save_target`, `save_note`, `acceptance_scenario` |
-| POST/PUT/DELETE | `/api/transactions` | create, edit, delete; sell-side share validation |
+| POST | `/api/portfolio` | `manual_price`, `save_target`, `save_note`, `cash_adjust`, `acceptance_scenario` |
+| POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
 | GET | `/api/symbols` | local search with TSETMC fallback |
 | PUT | `/api/settings` | fees, tax, language, theme, market hours, snapshot time |
 | POST | `/api/snapshots` | idempotent daily snapshot (same date = upsert) |
@@ -74,6 +74,22 @@ All arithmetic uses `Decimal` with 34 significant digits. Money in API responses
 **string**: `toFixed(2)` for average costs and percentages, `toFixed(0)` for totals —
 identical to the TypeScript helpers. `Decimal` values are never cast with `float()` in
 financial code.
+
+## Cash wallet
+
+`cash_accounts.balance_toman` is the user's uninvested budget (one row per user, created
+on demand). It is the only source of funds for buys:
+
+- `POST /api/portfolio {"action": "cash_adjust", "direction": "add"|"deduct"}` tops up or
+  withdraws; a withdrawal above the balance is rejected with 400.
+- A buy (share-count or legacy amount mode) is rejected with 400 when its cost exceeds the
+  balance, and otherwise deducts exactly that cost.
+- A sell credits `shares * price` back to the wallet.
+- Editing a transaction first releases the old row's cash (refund for a buy, clawback for a
+  sell) and then applies the new one, so a note-only edit never double-charges. Deleting a
+  buy refunds it; deleting a sell reverses its credit.
+
+The balance is exposed as `cashAccount.balanceToman` in every portfolio payload.
 
 ## Tests
 

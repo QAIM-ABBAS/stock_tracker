@@ -1,10 +1,10 @@
 import Decimal from "decimal.js";
 
 /**
- * Browser-side copy of the "invested amount" conversion, used only for the live
- * preview inside `TransactionModal`. The authoritative number is always recomputed by
- * the FastAPI backend on submit (`backend/app/services/calculator.py`), so this file
- * intentionally contains nothing else from the old calculator module.
+ * Browser-side buy cost helper, used only for the live preview inside
+ * `TransactionModal`. The authoritative numbers are always recomputed by the FastAPI
+ * backend on submit (`backend/app/services/calculator.py`), so this file intentionally
+ * contains nothing else from the old calculator module.
  */
 
 export interface FeeConfig {

@@ -7,6 +7,7 @@ in exactly one place via :func:`rial_to_toman`.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 import urllib.parse
@@ -21,6 +22,8 @@ from ..services.calculator import rial_to_toman
 from ..utils.jalali import TEHRAN
 
 ZERO = Decimal("0")
+
+logger = logging.getLogger(__name__)
 
 # JavaScript getDay(): Sunday=0 ... Saturday=6
 _WEEKDAY_MAP = {
@@ -215,8 +218,12 @@ class TsetmcPriceProvider(PriceProvider):
             with self._lock:
                 self._cache[ins_code] = (quote, now_ms + ttl_ms)
             return quote
-        except Exception:
-            # Graceful failure: the caller keeps the last DB session quote.
+        except Exception as exc:  # noqa: BLE001 - provider failures are non-fatal
+            # Graceful failure: the caller keeps the last DB session quote. Log it,
+            # otherwise a wrong/unregistered insCode silently freezes the price.
+            logger.warning(
+                "TSETMC quote fetch failed for %s (insCode %s): %s", ticker, ins_code, exc
+            )
             return None
 
     def search_symbols(self, query: str) -> List[SymbolSearchResult]:

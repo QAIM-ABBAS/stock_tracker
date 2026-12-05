@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import session_scope
-from ..models import Report, Snapshot, StockNote, Symbol, Target, Transaction, User, UserSettings
+from ..models import Broker, CashAccount, ManualPrice, Report, Snapshot, StockNote, Symbol, Target, Transaction, User, UserSettings
 from ..security import hash_password
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ INITIAL_SYMBOLS: list[dict[str, Any]] = [
         "ticker": "فباهنر",
         "name_fa": "مس شهید باهنر",
         "name_en": "Bahonar Copper Industries",
-        "tsetmc_ins_code": "43554791090339990",
+        "tsetmc_ins_code": "66772024744156373",
         "sector_fa": "فلزات اساسی",
         "sector_en": "Basic Metals",
         "last_trade_price_toman": "1468",
@@ -155,7 +155,7 @@ INITIAL_SYMBOLS: list[dict[str, Any]] = [
         "ticker": "فارس",
         "name_fa": "صنایع پتروشیمی خلیج فارس",
         "name_en": "Persian Gulf Petrochemical",
-        "tsetmc_ins_code": "68635710163497089",
+        "tsetmc_ins_code": "25244329144808274",
         "sector_fa": "محصولات شیمیایی",
         "sector_en": "Petrochemicals",
         "last_trade_price_toman": "845",
@@ -189,7 +189,7 @@ INITIAL_SYMBOLS: list[dict[str, Any]] = [
         "ticker": "چادر",
         "name_fa": "معدنی و صنعتی چادرملو",
         "name_en": "Chadormalu Mining & Industrial",
-        "tsetmc_ins_code": "22811176775480091",
+        "tsetmc_ins_code": "18027801615184692",
         "sector_fa": "استخراج کانه‌های فلزی",
         "sector_en": "Metal Mining",
         "last_trade_price_toman": "540",
@@ -223,7 +223,7 @@ INITIAL_SYMBOLS: list[dict[str, Any]] = [
         "ticker": "وغدیر",
         "name_fa": "سرمایه‌گذاری غدیر",
         "name_en": "Ghadir Investment Co",
-        "tsetmc_ins_code": "38032926345253296",
+        "tsetmc_ins_code": "26014913469567886",
         "sector_fa": "شرکت‌های چندرشته‌ای صنعتی",
         "sector_en": "Multi-Sector Holdings",
         "last_trade_price_toman": "1520",
@@ -240,7 +240,7 @@ INITIAL_SYMBOLS: list[dict[str, Any]] = [
         "ticker": "همراه",
         "name_fa": "ارتباطات سیار ایران",
         "name_en": "Mobile Telecomm. Co of Iran",
-        "tsetmc_ins_code": "9923084387564477",
+        "tsetmc_ins_code": "68635710163497089",
         "sector_fa": "مخابرات",
         "sector_en": "Telecommunications",
         "last_trade_price_toman": "1190",
@@ -257,7 +257,7 @@ INITIAL_SYMBOLS: list[dict[str, Any]] = [
         "ticker": "زفکا",
         "name_fa": "کشت و دام قیام اصفهان",
         "name_en": "Ghiam Esfahan Agriculture & Dairy",
-        "tsetmc_ins_code": "19451636386538108",
+        "tsetmc_ins_code": "5427792638736934",
         "sector_fa": "زراعت و خدمات وابسته",
         "sector_en": "Agriculture & Food",
         "last_trade_price_toman": "2340",
@@ -274,7 +274,7 @@ INITIAL_SYMBOLS: list[dict[str, Any]] = [
         "ticker": "پترول",
         "name_fa": "گروه پتروشیمی سرمایه‌گذاری ایرانیان",
         "name_en": "Iranian Petrochemical Inv. Group",
-        "tsetmc_ins_code": "7395271748414592",
+        "tsetmc_ins_code": "69143674941561637",
         "sector_fa": "محصولات شیمیایی",
         "sector_en": "Petrochemicals",
         "last_trade_price_toman": "215",
@@ -404,6 +404,22 @@ def run_seed(db: Session) -> None:
             market_open_time="09:00",
             market_close_time="12:30",
             snapshot_time="13:00",
+        )
+    )
+    db.add(
+        CashAccount(
+            user_id=demo_user.id,
+            balance_toman="50000000",
+        )
+    )
+    db.add(
+        Broker(
+            user_id=demo_user.id,
+            name="بورسرا",
+            buy_fee_pct="0.003712",
+            sell_fee_pct="0.003800",
+            sell_tax_pct="0.005000",
+            is_default=True,
         )
     )
     db.flush()

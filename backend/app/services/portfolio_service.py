@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..models import ManualPrice, Snapshot, StockNote, Symbol, Target, Transaction
 from ..providers.price_provider import MarketScheduleConfig, default_price_provider, get_tehran_market_status
-from ..security import get_or_create_user_settings
+from ..security import get_or_create_cash_account, get_or_create_default_broker, get_or_create_user_settings
 from ..utils.format import dec_str, to_fixed
 from ..utils.jalali import format_jalali_date
 from .calculator import (
@@ -99,6 +99,9 @@ def _to_record(tx: Transaction) -> TransactionRecord:
         invested_amount_input_toman=tx.invested_amount_input_toman,
         leftover_cash_toman=tx.leftover_cash_toman or ZERO,
         note=tx.note,
+        buy_fee_pct=tx.broker.buy_fee_pct if tx.broker else None,
+        sell_fee_pct=tx.broker.sell_fee_pct if tx.broker else None,
+        sell_tax_pct=tx.broker.sell_tax_pct if tx.broker else None,
     )
 
 
@@ -151,6 +154,8 @@ def get_user_portfolio_state(
     refresh_prices = bool(options.get("refreshPrices"))
 
     settings_row = get_or_create_user_settings(db, user_id)
+    default_broker = get_or_create_default_broker(db, user_id)
+    cash_account = get_or_create_cash_account(db, user_id)
 
     all_symbols = db.execute(select(Symbol)).scalars().all()
     user_txs = (
@@ -484,6 +489,8 @@ def get_user_portfolio_state(
                     else None
                 ),
                 "leftoverCashToman": dec_str(tx.leftover_cash_toman),
+                "brokerId": tx.broker_id,
+                "brokerName": tx.broker.name if tx.broker else None,
                 "date": _iso(tx.date),
                 "jalaliDateFa": format_jalali_date(tx.date, "fa"),
                 "jalaliDateEn": format_jalali_date(tx.date, "en"),
@@ -509,6 +516,9 @@ def get_user_portfolio_state(
             "marketOpenTime": settings_row.market_open_time,
             "marketCloseTime": settings_row.market_close_time,
             "snapshotTime": settings_row.snapshot_time,
+        },
+        "cashAccount": {
+            "balanceToman": dec_str(cash_account.balance_toman),
         },
         "summary": {
             "withoutFees": _summary_metrics_payload(portfolio_calc.without_fees),

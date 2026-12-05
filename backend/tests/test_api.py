@@ -377,3 +377,90 @@ def test_unknown_action_rejected(client):
     response = client.post("/api/portfolio", json={"action": "nope"})
     assert response.status_code == 400
     assert response.json()["error"] == "Unknown action"
+
+
+# --------------------------------------------------------------------- cash wallet
+def _cash(state: dict[str, Any]) -> float:
+    return float(state["cashAccount"]["balanceToman"])
+
+
+def test_cash_deposit_and_withdrawal(client):
+    start = _cash(client.get("/api/portfolio").json())
+
+    deposited = client.post(
+        "/api/portfolio", json={"action": "cash_adjust", "direction": "add", "amountToman": "1000000"}
+    )
+    assert deposited.status_code == 200, deposited.text
+    assert _cash(deposited.json()) == pytest.approx(start + 1_000_000)
+
+    withdrawn = client.post(
+        "/api/portfolio",
+        json={"action": "cash_adjust", "direction": "deduct", "amountToman": "400000"},
+    )
+    assert withdrawn.status_code == 200, withdrawn.text
+    assert _cash(withdrawn.json()) == pytest.approx(start + 600_000)
+
+    # Withdrawing more than the balance is rejected.
+    too_much = client.post(
+        "/api/portfolio",
+        json={"action": "cash_adjust", "direction": "deduct", "amountToman": "999999999"},
+    )
+    assert too_much.status_code == 400
+    assert "error" in too_much.json()
+
+
+def test_buy_blocked_when_cash_insufficient(client):
+    state = client.get("/api/portfolio").json()
+    fab_id = _position(state, "فباهنر")["symbolId"]
+    start = _cash(state)
+
+    # A buy far above the wallet must be refused and must not move the balance.
+    rejected = client.post(
+        "/api/transactions",
+        json={"symbolId": fab_id, "type": "buy", "priceToman": "1503", "shares": "1000000"},
+    )
+    assert rejected.status_code == 400
+    assert _cash(client.get("/api/portfolio").json()) == pytest.approx(start)
+
+    # A buy that fits deducts its exact cost from the wallet.
+    accepted = client.post(
+        "/api/transactions",
+        json={"symbolId": fab_id, "type": "buy", "priceToman": "1000", "shares": "100"},
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert _cash(accepted.json()) == pytest.approx(start - 100_000)
+
+    # Selling the same 100 shares returns the proceeds to the wallet.
+    sold = client.post(
+        "/api/transactions",
+        json={"symbolId": fab_id, "type": "sell", "priceToman": "1200", "shares": "100"},
+    )
+    assert sold.status_code == 200, sold.text
+    assert _cash(sold.json()) == pytest.approx(start - 100_000 + 120_000)
+
+
+def test_editing_and_deleting_transaction_restores_cash(client):
+    state = client.get("/api/portfolio").json()
+    fab_id = _position(state, "فباهنر")["symbolId"]
+    start = _cash(state)
+
+    created = client.post(
+        "/api/transactions",
+        json={"symbolId": fab_id, "type": "buy", "priceToman": "1000", "shares": "100"},
+    )
+    tx_id = created.json()["transactions"][0]["id"]
+    after_buy = _cash(created.json())
+    assert after_buy == pytest.approx(start - 100_000)
+
+    # Editing only the note must not double-charge the wallet.
+    edited = client.put(
+        "/api/transactions",
+        json={"id": tx_id, "type": "buy", "priceToman": "1000", "shares": "100", "note": "sửa"},
+    )
+    assert edited.status_code == 200, edited.text
+    assert _cash(edited.json()) == pytest.approx(after_buy)
+
+    # Deleting the buy refunds the whole cost.
+    deleted = client.delete(f"/api/transactions?id={tx_id}")
+    assert deleted.status_code == 200
+    assert _cash(deleted.json()) == pytest.approx(start)

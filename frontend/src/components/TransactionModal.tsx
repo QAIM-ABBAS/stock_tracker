@@ -5,11 +5,13 @@ import { calculateBuyFromAmount } from "@/lib/buy-amount";
 import {
   formatToman,
   formatNumber,
+  formatPercent,
   normalizeNumericInput,
   toPersianDigits,
 } from "@/lib/format";
 import { gregorianToJalali } from "@/lib/jalali";
 import { translations, Language } from "@/i18n/translations";
+import type { BrokerDTO } from "@/types/api";
 
 export interface SymbolOption {
   id: number;
@@ -27,9 +29,9 @@ export interface EditableTransaction {
   type: "buy" | "sell";
   priceToman: string;
   shares: string;
-  investedAmountInputToman?: string | null;
   jalaliDateEn: string;
   note: string;
+  brokerId: number | null;
 }
 
 interface TransactionModalProps {
@@ -37,11 +39,14 @@ interface TransactionModalProps {
   onClose: () => void;
   onSubmitted: (updatedPortfolioState: unknown) => void;
   symbolsCatalog: SymbolOption[];
+  brokers: BrokerDTO[];
   heldSharesBySymbolId: Record<number, string>;
   lang: Language;
   theme: "dark" | "light";
   editTx?: EditableTransaction | null;
   defaultSymbolId?: number | null;
+  /** Uninvested cash budget; a buy costing more than this is blocked. */
+  availableCashToman?: string | null;
 }
 
 export function TransactionModal({
@@ -49,11 +54,13 @@ export function TransactionModal({
   onClose,
   onSubmitted,
   symbolsCatalog,
+  brokers,
   heldSharesBySymbolId,
   lang,
   theme,
   editTx,
   defaultSymbolId,
+  availableCashToman,
 }: TransactionModalProps) {
   const t = translations[lang];
   const isDark = theme === "dark";
@@ -65,14 +72,14 @@ export function TransactionModal({
     defaultSymbolId || symbolsCatalog[0]?.id || 1
   );
   const [showSymbolDropdown, setShowSymbolDropdown] = useState(false);
-  const [inputMode, setInputMode] = useState<"amount" | "shares">("amount");
+  const [showBrokerDropdown, setShowBrokerDropdown] = useState(false);
   const [priceInput, setPriceInput] = useState("1503");
-  const [amountInput, setAmountInput] = useState("10000000");
   const [sharesInput, setSharesInput] = useState("1000");
   const [jalaliDate, setJalaliDate] = useState(todayJalali);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedBrokerId, setSelectedBrokerId] = useState<number | null>(null);
 
   useEffect(() => {
     if (editTx) {
@@ -80,14 +87,9 @@ export function TransactionModal({
       setSelectedSymbolId(editTx.symbolId);
       setPriceInput(editTx.priceToman);
       setSharesInput(editTx.shares);
-      if (editTx.investedAmountInputToman) {
-        setAmountInput(editTx.investedAmountInputToman);
-        setInputMode("amount");
-      } else {
-        setInputMode("shares");
-      }
       setJalaliDate(editTx.jalaliDateEn || todayJalali);
       setNote(editTx.note || "");
+      setSelectedBrokerId(editTx.brokerId ?? null);
       setErrorMsg(null);
     } else if (defaultSymbolId) {
       setSelectedSymbolId(defaultSymbolId);
@@ -95,9 +97,15 @@ export function TransactionModal({
       if (sym) {
         setPriceInput(sym.lastTradePriceToman);
       }
+      // Default to the user's default broker for new buys
+      const defaultBroker = brokers.find((b) => b.isDefault);
+      setSelectedBrokerId(defaultBroker ? defaultBroker.id : null);
       setErrorMsg(null);
+    } else {
+      const defaultBroker = brokers.find((b) => b.isDefault);
+      setSelectedBrokerId(defaultBroker ? defaultBroker.id : null);
     }
-  }, [editTx, defaultSymbolId, open, symbolsCatalog, todayJalali]);
+  }, [editTx, defaultSymbolId, open, symbolsCatalog, brokers, todayJalali]);
 
   const selectedSymbol = useMemo(
     () => symbolsCatalog.find((s) => s.id === selectedSymbolId) || symbolsCatalog[0],
@@ -119,53 +127,63 @@ export function TransactionModal({
     heldSharesBySymbolId[selectedSymbolId] || "0"
   );
 
-  // Live preview of buy amount -> shares & leftover cash
+  // Live preview of share count -> total cost
   const buyPreview = useMemo(() => {
     const cleanPrice = normalizeNumericInput(priceInput);
-    const cleanAmount = normalizeNumericInput(amountInput);
     const cleanShares = normalizeNumericInput(sharesInput);
 
+    if (txType !== "buy") return null;
     if (!cleanPrice || Number(cleanPrice) <= 0) return null;
+    if (!cleanShares || Number(cleanShares) <= 0) return null;
 
     try {
-      if (txType === "buy") {
-        if (inputMode === "amount") {
-          if (!cleanAmount || Number(cleanAmount) <= 0) return null;
-          return calculateBuyFromAmount(cleanAmount, cleanPrice);
-        } else {
-          if (!cleanShares || Number(cleanShares) <= 0) return null;
-          const total = Number(cleanShares) * Number(cleanPrice);
-          return calculateBuyFromAmount(String(total), cleanPrice);
-        }
-      }
-      return null;
+      const total = Number(cleanShares) * Number(cleanPrice);
+      return calculateBuyFromAmount(String(total), cleanPrice);
     } catch {
       return null;
     }
-  }, [txType, inputMode, priceInput, amountInput, sharesInput]);
+  }, [txType, priceInput, sharesInput]);
 
   if (!open) return null;
+
+  const availableCash = Number(availableCashToman || "0") || 0;
+  // A buy is blocked when its gross cost exceeds the uninvested cash budget.
+  const buyCost = buyPreview ? Number(buyPreview.costWithoutFeesToman) : 0;
+  const insufficientCash =
+    txType === "buy" && buyPreview !== null && buyCost > availableCash;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    if (insufficientCash) {
+      setErrorMsg(
+        lang === "fa"
+          ? `موجودی نقد کافی نیست. موجودی: ${formatToman(
+              availableCashToman || "0",
+              lang
+            )} تومان، هزینه خرید: ${formatToman(
+          String(buyCost),
+          lang
+        )} تومان.`
+          : `Insufficient cash. Available: ${formatToman(
+              availableCashToman || "0",
+              lang
+            )} Toman, buy cost: ${formatToman(String(buyCost), lang)} Toman.`
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
       const payload = {
         id: editTx?.id,
         symbolId: selectedSymbolId,
+        brokerId: selectedBrokerId,
         type: txType,
-        inputMode,
         priceToman: normalizeNumericInput(priceInput),
-        investedAmountToman:
-          txType === "buy" && inputMode === "amount"
-            ? normalizeNumericInput(amountInput)
-            : undefined,
-        shares:
-          txType === "sell" || inputMode === "shares"
-            ? normalizeNumericInput(sharesInput)
-            : buyPreview?.shares.toFixed(0),
+        shares: normalizeNumericInput(sharesInput),
         jalaliDate: normalizeNumericInput(jalaliDate),
         note,
       };
@@ -323,35 +341,105 @@ export function TransactionModal({
             )}
           </div>
 
-          {/* Buy Input Mode Toggle (Amount in Toman vs Share Count) */}
-          {txType === "buy" && (
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setInputMode("amount")}
-                className={`py-2 px-3 rounded-lg border font-medium transition ${
-                  inputMode === "amount"
-                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
-                    : "border-slate-700/60 opacity-70"
-                }`}
-              >
-                {t.buyInputModeAmount}
-              </button>
-              <button
-                type="button"
-                onClick={() => setInputMode("shares")}
-                className={`py-2 px-3 rounded-lg border font-medium transition ${
-                  inputMode === "shares"
-                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
-                    : "border-slate-700/60 opacity-70"
-                }`}
-              >
-                {t.buyInputModeShares}
-              </button>
+          {/* Broker Selector */}
+          <div>
+            <label className="block text-xs font-medium mb-1.5 opacity-80">
+              {t.brokerLabel}
+            </label>
+            <div
+              onClick={() => setShowBrokerDropdown((s) => !s)}
+              className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
+                isDark
+                  ? "bg-slate-950 border-slate-700"
+                  : "bg-slate-50 border-slate-300"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {selectedBrokerId !== null ? (
+                  <>
+                    <span className="font-bold text-purple-400">
+                      {brokers.find((b) => b.id === selectedBrokerId)?.name}
+                    </span>
+                    <span className="text-xs opacity-75">
+                      {lang === "fa"
+                        ? `خرید: ${formatPercent(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0")}`
+                        : `Buy: ${formatPercent(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0")}`}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-purple-400 font-bold">
+                    {lang === "fa" ? "بروسه انتخاب نشده" : "No broker selected"}
+                  </span>
+                )}
+              </div>
+              <span className="text-xs font-mono opacity-75">
+                {t.selectBroker}
+              </span>
             </div>
-          )}
 
-          {/* Price and Amount/Shares Inputs */}
+            {showBrokerDropdown && (
+              <div
+                className={`absolute z-40 mt-1 w-full rounded-xl border p-2 shadow-2xl max-h-60 overflow-y-auto ${
+                  isDark
+                    ? "bg-slate-900 border-slate-700"
+                    : "bg-white border-slate-200"
+                }`}
+              >
+                {brokers.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedBrokerId(b.id);
+                      setShowBrokerDropdown(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition ${
+                      selectedBrokerId === b.id
+                        ? "bg-purple-500/20 font-bold"
+                        : ""
+                    } ${
+                      b.isDefault ? "border-l-2 border-purple-400" : ""
+                    }`}
+                  >
+                    <div>
+                      <span className={`font-bold ${b.isDefault ? "text-purple-400" : "text-emerald-400"}`}>
+                        {b.name}
+                      </span>
+                      {b.isDefault && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold ml-1">
+                          {lang === "fa" ? "پیش‌فرض" : "Default"}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-mono opacity-75">
+                      <span>
+                        {lang === "fa"
+                          ? `خرید: ${formatPercent(b.buyFeePct)}`
+                          : `Buy: ${formatPercent(b.buyFeePct)}`}
+                      </span>
+                      <span>
+                        {lang === "fa"
+                          ? `فروش: ${formatPercent(b.sellFeePct)}`
+                          : `Sell: ${formatPercent(b.sellFeePct)}`}
+                      </span>
+                      <span>
+                        {lang === "fa"
+                          ? `مالیت: ${formatPercent(b.sellTaxPct)}`
+                          : `Tax: ${formatPercent(b.sellTaxPct)}`}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+                {brokers.length === 0 && (
+                  <div className="px-3 py-2 text-xs opacity-60 text-center">
+                    {lang === "fa" ? "هیچ بروسه‌ای موجود نیست." : "No brokers available."}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Price and Share Count Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium mb-1.5 opacity-80">
@@ -375,81 +463,73 @@ export function TransactionModal({
               />
             </div>
 
-            {txType === "buy" && inputMode === "amount" ? (
-              <div>
-                <label className="block text-xs font-medium mb-1.5 opacity-80">
-                  {t.investedAmountLabel}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium opacity-80">
+                  {t.shareCountLabel}
                 </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={
-                    lang === "fa" ? toPersianDigits(amountInput) : amountInput
-                  }
-                  onChange={(e) =>
-                    setAmountInput(normalizeNumericInput(e.target.value))
-                  }
-                  className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                    isDark
-                      ? "bg-slate-950 border-slate-700 text-slate-100"
-                      : "bg-white border-slate-300 text-slate-900"
-                  }`}
-                  required
-                />
+                {txType === "sell" && (
+                  <button
+                    type="button"
+                    onClick={() => setSharesInput(String(currentlyHeldShares))}
+                    className="text-[11px] text-emerald-400 hover:underline"
+                  >
+                    {lang === "fa"
+                      ? `موجودی: ${formatNumber(currentlyHeldShares, lang)} سهم`
+                      : `Held: ${formatNumber(currentlyHeldShares, lang)}`}
+                  </button>
+                )}
               </div>
-            ) : (
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium opacity-80">
-                    {t.shareCountLabel}
-                  </label>
-                  {txType === "sell" && (
-                    <button
-                      type="button"
-                      onClick={() => setSharesInput(String(currentlyHeldShares))}
-                      className="text-[11px] text-emerald-400 hover:underline"
-                    >
-                      {lang === "fa"
-                        ? `موجودی: ${formatNumber(currentlyHeldShares, lang)} سهم`
-                        : `Held: ${formatNumber(currentlyHeldShares, lang)}`}
-                    </button>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={
-                    lang === "fa" ? toPersianDigits(sharesInput) : sharesInput
-                  }
-                  onChange={(e) =>
-                    setSharesInput(normalizeNumericInput(e.target.value))
-                  }
-                  className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                    isDark
-                      ? "bg-slate-950 border-slate-700 text-slate-100"
-                      : "bg-white border-slate-300 text-slate-900"
-                  }`}
-                  required
-                />
-              </div>
-            )}
+              <input
+                type="text"
+                dir="ltr"
+                value={
+                  lang === "fa" ? toPersianDigits(sharesInput) : sharesInput
+                }
+                onChange={(e) =>
+                  setSharesInput(normalizeNumericInput(e.target.value))
+                }
+                className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                  isDark
+                    ? "bg-slate-950 border-slate-700 text-slate-100"
+                    : "bg-white border-slate-300 text-slate-900"
+                }`}
+                required
+              />
+            </div>
           </div>
 
           {/* Live Calculation Preview Box for Buy */}
           {txType === "buy" && buyPreview && (
             <div
               className={`rounded-xl border p-3.5 text-xs space-y-2 ${
-                isDark
+                insufficientCash
+                  ? isDark
+                    ? "bg-rose-950/25 border-rose-800/50"
+                    : "bg-rose-50 border-rose-200"
+                  : isDark
                   ? "bg-emerald-950/25 border-emerald-800/50"
                   : "bg-emerald-50 border-emerald-200"
               }`}
             >
-              <div className="flex items-center gap-1.5 font-bold text-emerald-400">
-                <Calculator className="w-4 h-4" />
+              <div
+                className={`flex items-center gap-1.5 font-bold ${
+                  insufficientCash ? "text-rose-400" : "text-emerald-400"
+                }`}
+              >
+                {insufficientCash ? (
+                  <AlertCircle className="w-4 h-4" />
+                ) : (
+                  <Calculator className="w-4 h-4" />
+                )}
                 <span>
-                  {lang === "fa"
-                    ? "پیش‌نمایش دقیق محاسبه سهام و مانده نقد (Decimal):"
-                    : "Exact Decimal Calculation Preview:"}
+                  {insufficientCash
+                    ? lang === "fa"
+                      ? "موجودی نقد برای این خرید کافی نیست:"
+                      : "Insufficient cash for this buy:"
+                    : lang === "fa"
+                    ? "پیش‌نمایش محاسبه خرید (Decimal):"
+                    : "Decimal Buy Calculation Preview:"}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2 pt-1">
@@ -467,22 +547,27 @@ export function TransactionModal({
                   </div>
                 </div>
                 <div>
-                  <div className="opacity-70">{t.leftoverCashPreview}</div>
-                  <div className="font-mono font-bold text-sm text-amber-400 tabular-nums mt-0.5">
-                    {formatToman(buyPreview.leftoverCashToman, lang)} {t.toman}
+                  <div className="opacity-70">{t.cashBalance}</div>
+                  <div
+                    className={`font-mono font-bold text-sm tabular-nums mt-0.5 ${
+                      insufficientCash ? "text-rose-400" : "text-amber-400"
+                    }`}
+                  >
+                    {formatToman(availableCashToman || "0", lang)} {t.toman}
                   </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Jalali Datepicker */}
+          {/* Jalali Datepicker (optional: empty means today) */}
           <JalaliDatePicker
             value={jalaliDate}
             onChange={setJalaliDate}
             lang={lang}
             theme={theme}
             label={t.jalaliDateLabel}
+            optional
           />
 
           {/* Optional Note */}
@@ -524,8 +609,8 @@ export function TransactionModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 transition disabled:opacity-50"
+              disabled={submitting || insufficientCash}
+              className="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{submitting ? "..." : t.submitTx}</span>

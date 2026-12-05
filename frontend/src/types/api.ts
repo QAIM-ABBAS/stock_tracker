@@ -82,26 +82,6 @@ export interface PositionMetricsDTO {
   totalPlPct: string;
 }
 
-/** `reportData` inside `GET|POST /api/reports`. */
-export interface StructuredAiReport {
-  ticker: string;
-  nameFa: string;
-  dataDate: string;
-  jalaliDataDate?: string;
-  priceSource: string;
-  boardStatus: string;
-  moneyFlow: string;
-  codalAnnouncements: string;
-  monthlyReportNews: string;
-  scenarios: {
-    bull: string;
-    range: string;
-    bear: string;
-  };
-  plSummary: string;
-  riskPlan: string;
-}
-
 /** One row of `GET /api/symbols` -> `symbols` / `GET /api/portfolio` -> `symbolsCatalog`. */
 export interface SymbolDTO {
   id: number;
@@ -117,14 +97,125 @@ export interface SymbolDTO {
   priceUpdatedAt: string;
 }
 
-/** One row of `GET|POST /api/reports` -> `reports`. */
-export interface SavedReportDTO {
+/** A user-created broker with custom fee and tax rates. */
+export interface BrokerDTO {
   id: number;
-  symbolId: number;
-  provider: string;
-  reportData: StructuredAiReport;
-  reportMarkdown: string;
-  dataTimestamp: string;
-  jalaliCreatedAt: string;
-  createdAt: string;
+  name: string;
+  buyFeePct: string;
+  sellFeePct: string;
+  sellTaxPct: string;
+  isDefault: boolean;
+}
+
+
+/** Full `GET /api/portfolio` payload consumed by the dashboard. */
+export interface PortfolioApiResponse {
+  user: {
+    id: number;
+    email: string;
+    username: string;
+    fullName: string;
+  };
+  marketStatus: {
+    isOpen: boolean;
+    tehranTimeStr: string;
+    statusLabelKey: "marketOpen" | "marketClosedLastSession";
+  };
+  settings: {
+    buyFeePct: string;
+    sellFeePct: string;
+    sellTaxPct: string;
+    showWithFees: boolean;
+    language: "fa" | "en";
+    theme: "dark" | "light";
+    marketDays: string;
+    marketOpenTime: string;
+    marketCloseTime: string;
+    snapshotTime: string;
+  };
+  /** User's uninvested cash budget; buys deduct from it, sells add to it. */
+  cashAccount: {
+    balanceToman: string;
+  };
+  summary: {
+    withoutFees: PortfolioSummaryMetricsDTO;
+    withFees: PortfolioSummaryMetricsDTO;
+    bestPerformer: {
+      symbolId: number;
+      ticker: string;
+      nameFa?: string;
+      nameEn?: string;
+      unrealizedPlPct: string;
+      unrealizedPlToman: string;
+    } | null;
+    worstPerformer: {
+      symbolId: number;
+      ticker: string;
+      nameFa?: string;
+      nameEn?: string;
+      unrealizedPlPct: string;
+      unrealizedPlToman: string;
+    } | null;
+  };
+  positions: EnrichedPositionDTO[];
+  transactions: Array<{
+    id: number;
+    symbolId: number;
+    ticker: string;
+    nameFa: string;
+    nameEn: string;
+    type: "buy" | "sell";
+    priceToman: string;
+    shares: string;
+    totalAmountToman: string;
+    investedAmountInputToman?: string | null;
+    leftoverCashToman: string;
+    brokerId: number | null;
+    brokerName: string | null;
+    date: string;
+    jalaliDateFa: string;
+    jalaliDateEn: string;
+    note: string;
+  }>;
+  charts: {
+    portfolioTimeline: Array<{
+      date: string;
+      jalaliDateFa: string;
+      jalaliDateEn: string;
+      investedToman: number;
+      portfolioValueToman: number;
+      netPlToman: number;
+    }>;
+    plByStock: Array<{
+      symbolId: number;
+      ticker: string;
+      nameFa: string;
+      nameEn: string;
+      unrealizedPlToman: number;
+      unrealizedPlPct: number;
+      realizedPlToman: number;
+      totalPlToman: number;
+    }>;
+    allocation: Array<{
+      symbolId: number;
+      ticker: string;
+      nameFa: string;
+      nameEn: string;
+      valueToman: number;
+      weightPct: number;
+    }>;
+  };
+  symbolsCatalog: SymbolDTO[];
+  brokers: BrokerDTO[];
+  lastUpdatedAt: string;
+}
+
+export interface PortfolioSummaryMetricsDTO {
+  totalInvestedToman: string;
+  currentValueToman: string;
+  totalUnrealizedPlToman: string;
+  totalUnrealizedPlPct: string;
+  totalRealizedPlToman: string;
+  totalPlToman: string;
+  totalPlPct: string;
 }

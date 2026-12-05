@@ -2,6 +2,8 @@
 
 from .models import (
     Base,
+    Broker,
+    CashAccount,
     ManualPrice,
     Report,
     Snapshot,
@@ -15,6 +17,8 @@ from .models import (
 
 __all__ = [
     "Base",
+    "Broker",
+    "CashAccount",
     "ManualPrice",
     "Report",
     "Snapshot",

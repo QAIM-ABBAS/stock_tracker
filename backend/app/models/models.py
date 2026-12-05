@@ -25,7 +25,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # JSONB on PostgreSQL, plain JSON everywhere else (used by the SQLite test harness).
 JsonType = JSON().with_variant(JSONB(), "postgresql")
@@ -159,10 +159,45 @@ class ManualPrice(Base):
     )
 
 
+class Broker(Base):
+    __tablename__ = "brokers"
+    __table_args__ = (
+        Index("brokers_user_id_idx", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    buy_fee_pct: Mapped[Decimal] = mapped_column(
+        Numeric(10, 6), nullable=False, default=Decimal("0.003712"),
+        server_default=text("0.003712"),
+    )
+    sell_fee_pct: Mapped[Decimal] = mapped_column(
+        Numeric(10, 6), nullable=False, default=Decimal("0.003800"),
+        server_default=text("0.003800"),
+    )
+    sell_tax_pct: Mapped[Decimal] = mapped_column(
+        Numeric(10, 6), nullable=False, default=Decimal("0.005000"),
+        server_default=text("0.005000"),
+    )
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+
+
 class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
         Index("transactions_user_symbol_date_idx", "user_id", "symbol_id", "date"),
+        Index("transactions_broker_id_idx", "broker_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -172,6 +207,10 @@ class Transaction(Base):
     symbol_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
     )
+    broker_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("brokers.id", ondelete="SET NULL"), nullable=True
+    )
+    broker: Mapped[Optional["Broker"]] = relationship(foreign_keys=[broker_id])
     type: Mapped[str] = mapped_column(String(16), nullable=False)
     price_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
     shares: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)
@@ -206,6 +245,23 @@ class StockNote(Base):
     )
     note: Mapped[str] = mapped_column(
         Text, nullable=False, default="", server_default=text("''")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+
+
+class CashAccount(Base):
+    """User's total available cash budget for buying stocks (not yet invested)."""
+
+    __tablename__ = "cash_accounts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    balance_toman: Mapped[Decimal] = mapped_column(
+        Numeric(20, 4), nullable=False, default=Decimal("0"), server_default=text("0")
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()

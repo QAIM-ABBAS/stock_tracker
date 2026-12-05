@@ -5,8 +5,6 @@ import {
   TrendingDown,
   RefreshCw,
   Plus,
-  Camera,
-  Sparkles,
   Settings,
   FileText,
   BarChart3,
@@ -24,9 +22,10 @@ import {
   Target,
   Clock,
   ArrowUpDown,
-  Play,
   UserCheck,
   Lock,
+  Wallet,
+  X,
 } from "lucide-react";
 import {
   PortfolioTimelineChart,
@@ -34,11 +33,8 @@ import {
   PortfolioAllocationDonut,
   StockPriceHistoryChart,
 } from "./PortfolioCharts";
-import {
-  TransactionModal,
-  EditableTransaction,
-  SymbolOption,
-} from "./TransactionModal";
+import { TransactionModal, EditableTransaction } from "./TransactionModal";
+import { CashModal } from "./CashModal";
 import {
   formatToman,
   formatPercent,
@@ -48,134 +44,14 @@ import {
 } from "@/lib/format";
 import { formatJalaliDate } from "@/lib/jalali";
 import { translations, Language } from "@/i18n/translations";
-import type { EnrichedPositionDTO, StructuredAiReport } from "@/types/api";
-
-interface PortfolioApiResponse {
-  user: {
-    id: number;
-    email: string;
-    username: string;
-    fullName: string;
-  };
-  marketStatus: {
-    isOpen: boolean;
-    tehranTimeStr: string;
-    statusLabelKey: "marketOpen" | "marketClosedLastSession";
-  };
-  settings: {
-    buyFeePct: string;
-    sellFeePct: string;
-    sellTaxPct: string;
-    showWithFees: boolean;
-    language: Language;
-    theme: "dark" | "light";
-    marketDays: string;
-    marketOpenTime: string;
-    marketCloseTime: string;
-    snapshotTime: string;
-  };
-  summary: {
-    withoutFees: {
-      totalInvestedToman: string;
-      currentValueToman: string;
-      totalUnrealizedPlToman: string;
-      totalUnrealizedPlPct: string;
-      totalRealizedPlToman: string;
-      totalPlToman: string;
-      totalPlPct: string;
-    };
-    withFees: {
-      totalInvestedToman: string;
-      currentValueToman: string;
-      totalUnrealizedPlToman: string;
-      totalUnrealizedPlPct: string;
-      totalRealizedPlToman: string;
-      totalPlToman: string;
-      totalPlPct: string;
-    };
-    bestPerformer: {
-      symbolId: number;
-      ticker: string;
-      nameFa?: string;
-      nameEn?: string;
-      unrealizedPlPct: string;
-      unrealizedPlToman: string;
-    } | null;
-    worstPerformer: {
-      symbolId: number;
-      ticker: string;
-      nameFa?: string;
-      nameEn?: string;
-      unrealizedPlPct: string;
-      unrealizedPlToman: string;
-    } | null;
-  };
-  positions: EnrichedPositionDTO[];
-  transactions: Array<{
-    id: number;
-    symbolId: number;
-    ticker: string;
-    nameFa: string;
-    nameEn: string;
-    type: "buy" | "sell";
-    priceToman: string;
-    shares: string;
-    totalAmountToman: string;
-    investedAmountInputToman?: string | null;
-    leftoverCashToman: string;
-    date: string;
-    jalaliDateFa: string;
-    jalaliDateEn: string;
-    note: string;
-  }>;
-  charts: {
-    portfolioTimeline: Array<{
-      date: string;
-      jalaliDateFa: string;
-      jalaliDateEn: string;
-      investedToman: number;
-      portfolioValueToman: number;
-      netPlToman: number;
-    }>;
-    plByStock: Array<{
-      symbolId: number;
-      ticker: string;
-      nameFa: string;
-      nameEn: string;
-      unrealizedPlToman: number;
-      unrealizedPlPct: number;
-      realizedPlToman: number;
-      totalPlToman: number;
-    }>;
-    allocation: Array<{
-      symbolId: number;
-      ticker: string;
-      nameFa: string;
-      nameEn: string;
-      valueToman: number;
-      weightPct: number;
-    }>;
-  };
-  symbolsCatalog: SymbolOption[];
-  lastUpdatedAt: string;
-}
-
-interface SavedReportItem {
-  id: number;
-  symbolId: number;
-  provider: string;
-  reportData: StructuredAiReport;
-  reportMarkdown: string;
-  dataTimestamp: string;
-  jalaliCreatedAt: string;
-  createdAt: string;
-}
+type PortfolioApiResponse = import("@/types/api").PortfolioApiResponse;
+type BrokerDTO = import("@/types/api").BrokerDTO;
 
 type ActiveTab =
   | "dashboard"
   | "stock_detail"
   | "transactions"
-  | "ai_reports"
+  | "brokers"
   | "settings";
 
 export function PortfolioApp() {
@@ -198,12 +74,11 @@ export function PortfolioApp() {
 
   // Modals & Action states
   const [txModalOpen, setTxModalOpen] = useState(false);
+  const [cashModalOpen, setCashModalOpen] = useState(false);
   const [editTx, setEditTx] = useState<EditableTransaction | null>(null);
   const [txDefaultSymbolId, setTxDefaultSymbolId] = useState<number | null>(null);
   const [refreshingQuotes, setRefreshingQuotes] = useState(false);
-  const [takingSnapshot, setTakingSnapshot] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [activeAcceptanceStep, setActiveAcceptanceStep] = useState<number>(1);
 
   // Transactions filter
   const [txFilterSymbolId, setTxFilterSymbolId] = useState<string>("all");
@@ -217,21 +92,21 @@ export function PortfolioApp() {
   const [horizonMonthsInput, setHorizonMonthsInput] = useState<number>(3);
   const [stockNoteInput, setStockNoteInput] = useState<string>("");
 
-  // AI Reports states
-  const [savedReports, setSavedReports] = useState<SavedReportItem[]>([]);
-  const [generatingReportSymId, setGeneratingReportSymId] = useState<number | null>(
-    null
-  );
-
   // Settings form states
-  const [buyFeeInput, setBuyFeeInput] = useState("0.3712");
-  const [sellFeeInput, setSellFeeInput] = useState("0.38");
-  const [sellTaxInput, setSellTaxInput] = useState("0.50");
   const [marketOpenInput, setMarketOpenInput] = useState("09:00");
   const [marketCloseInput, setMarketCloseInput] = useState("12:30");
   const [snapshotTimeInput, setSnapshotTimeInput] = useState("13:00");
   const [currentPasswordInput, setCurrentPasswordInput] = useState("");
   const [newPasswordInput, setNewPasswordInput] = useState("");
+
+  // Broker management states
+  const [brokers, setBrokers] = useState<BrokerDTO[]>([]);
+  const [brokerModalOpen, setBrokerModalOpen] = useState(false);
+  const [editingBroker, setEditingBroker] = useState<BrokerDTO | null>(null);
+  const [brokerNameInput, setBrokerNameInput] = useState("");
+  const [brokerBuyFeeInput, setBrokerBuyFeeInput] = useState("0.3712");
+  const [brokerSellFeeInput, setBrokerSellFeeInput] = useState("0.38");
+  const [brokerSellTaxInput, setBrokerSellTaxInput] = useState("0.50");
 
   // Auth screen states
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
@@ -252,9 +127,6 @@ export function PortfolioApp() {
     setIsUnauthenticated(false);
     if (data.settings) {
       setShowWithFees(data.settings.showWithFees);
-      setBuyFeeInput((Number(data.settings.buyFeePct) * 100).toFixed(4));
-      setSellFeeInput((Number(data.settings.sellFeePct) * 100).toFixed(2));
-      setSellTaxInput((Number(data.settings.sellTaxPct) * 100).toFixed(2));
       setMarketOpenInput(data.settings.marketOpenTime);
       setMarketCloseInput(data.settings.marketCloseTime);
       setSnapshotTimeInput(data.settings.snapshotTime);
@@ -264,6 +136,9 @@ export function PortfolioApp() {
         const exists = data.positions.some((p) => p.symbolId === prev);
         return exists ? prev : data.positions[0].symbolId;
       });
+    }
+    if (data.brokers) {
+      setBrokers(data.brokers);
     }
   }, []);
 
@@ -293,22 +168,9 @@ export function PortfolioApp() {
     [syncFromPortfolioData]
   );
 
-  const fetchReports = useCallback(async () => {
-    try {
-      const res = await fetch("/api/reports");
-      if (res.ok) {
-        const data = await res.json();
-        setSavedReports(data.reports || []);
-      }
-    } catch (err) {
-      console.error("Failed to load reports:", err);
-    }
-  }, []);
-
   useEffect(() => {
     fetchPortfolio(false);
-    fetchReports();
-  }, [fetchPortfolio, fetchReports]);
+  }, [fetchPortfolio]);
 
   const selectedPosition = useMemo(() => {
     if (!portfolio?.positions.length) return null;
@@ -436,42 +298,6 @@ export function PortfolioApp() {
     });
   };
 
-  const handleTakeSnapshot = async () => {
-    setTakingSnapshot(true);
-    try {
-      const res = await fetch("/api/snapshots", { method: "POST" });
-      const data = await res.json();
-      if (res.ok) {
-        syncFromPortfolioData(data);
-        showToast(t.snapshotSuccess);
-      }
-    } finally {
-      setTakingSnapshot(false);
-    }
-  };
-
-  const handleRunAcceptanceStep = async (step: number) => {
-    setActiveAcceptanceStep(step);
-    const res = await fetch("/api/portfolio", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "acceptance_scenario", step }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      syncFromPortfolioData(data);
-      const fab = data.positions?.find(
-        (p: EnrichedPositionDTO) => p.ticker === "فباهنر"
-      );
-      if (fab) setSelectedSymbolId(fab.symbolId);
-      showToast(
-        lang === "fa"
-          ? `گام ${toPersianDigits(step)} تست پذیرش فباهنر با موفقیت اعمال شد.`
-          : `Acceptance Test Step ${step} applied to فباهنر.`
-      );
-    }
-  };
-
   const handleManualPriceSave = async (clear: boolean) => {
     if (!selectedPosition) return;
     const res = await fetch("/api/portfolio", {
@@ -555,38 +381,12 @@ export function PortfolioApp() {
     }
   };
 
-  const handleGenerateAiReport = async (symbolId: number) => {
-    setGeneratingReportSymId(symbolId);
-    try {
-      const res = await fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbolId }),
-      });
-      const data = await res.json();
-      if (res.ok && data.report) {
-        setSavedReports((prev) => [data.report, ...prev]);
-        setActiveTab("ai_reports");
-        showToast(
-          lang === "fa"
-            ? "گزارش تحلیلی هوشمند با موفقیت تولید و ذخیره شد."
-            : "AI Report generated and saved."
-        );
-      }
-    } finally {
-      setGeneratingReportSymId(null);
-    }
-  };
-
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        buyFeePct: (Number(normalizeNumericInput(buyFeeInput)) / 100).toFixed(6),
-        sellFeePct: (Number(normalizeNumericInput(sellFeeInput)) / 100).toFixed(6),
-        sellTaxPct: (Number(normalizeNumericInput(sellTaxInput)) / 100).toFixed(6),
         marketOpenTime: marketOpenInput,
         marketCloseTime: marketCloseInput,
         snapshotTime: snapshotTimeInput,
@@ -596,6 +396,87 @@ export function PortfolioApp() {
     if (res.ok) {
       syncFromPortfolioData(data);
       showToast(lang === "fa" ? "تنظیمات با موفقیت ذخیره شد." : "Settings saved.");
+    }
+  };
+
+  const handleCreateBroker = async () => {
+    const res = await fetch("/api/brokers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: brokerNameInput.trim(),
+        buyFeePct: (Number(normalizeNumericInput(brokerBuyFeeInput)) / 100).toFixed(6),
+        sellFeePct: (Number(normalizeNumericInput(brokerSellFeeInput)) / 100).toFixed(6),
+        sellTaxPct: (Number(normalizeNumericInput(brokerSellTaxInput)) / 100).toFixed(6),
+        isDefault: false,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setBrokerModalOpen(false);
+      setBrokerNameInput("");
+      setBrokerBuyFeeInput("0.3712");
+      setBrokerSellFeeInput("0.38");
+      setBrokerSellTaxInput("0.50");
+      syncFromPortfolioData(data);
+      showToast(lang === "fa" ? "بروسه ثبت شد." : "Broker created.");
+    } else {
+      showToast(data.error || "Failed to create broker.");
+    }
+  };
+
+  const handleUpdateBroker = async () => {
+    if (!editingBroker) return;
+    const res = await fetch(`/api/brokers/${editingBroker.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: brokerNameInput.trim(),
+        buyFeePct: (Number(normalizeNumericInput(brokerBuyFeeInput)) / 100).toFixed(6),
+        sellFeePct: (Number(normalizeNumericInput(brokerSellFeeInput)) / 100).toFixed(6),
+        sellTaxPct: (Number(normalizeNumericInput(brokerSellTaxInput)) / 100).toFixed(6),
+        isDefault: editingBroker.isDefault,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setBrokerModalOpen(false);
+      setEditingBroker(null);
+      setBrokerNameInput("");
+      setBrokerBuyFeeInput("0.3712");
+      setBrokerSellFeeInput("0.38");
+      setBrokerSellTaxInput("0.50");
+      syncFromPortfolioData(data);
+      showToast(lang === "fa" ? "بروسه به‌روزرسانی شد." : "Broker updated.");
+    } else {
+      showToast(data.error || "Failed to update broker.");
+    }
+  };
+
+  const handleDeleteBroker = async (id: number) => {
+    if (!window.confirm(lang === "fa" ? "حذف این بروسه؟" : "Delete this broker?")) return;
+    const res = await fetch(`/api/brokers/${id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (res.ok) {
+      syncFromPortfolioData(data);
+      showToast(lang === "fa" ? "بروسه حذف شد." : "Broker deleted.");
+    } else {
+      showToast(data.error || "Failed to delete broker.");
+    }
+  };
+
+  const handleSetDefaultBroker = async (id: number) => {
+    const res = await fetch(`/api/brokers/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isDefault: true }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      syncFromPortfolioData(data);
+      showToast(lang === "fa" ? "بروسه پیش‌فرض تنظیم شد." : "Default broker set.");
+    } else {
+      showToast(data.error || "Failed to set default broker.");
     }
   };
 
@@ -627,7 +508,6 @@ export function PortfolioApp() {
       setAuthError(data.error || "Authentication failed");
     } else {
       await fetchPortfolio(false);
-      await fetchReports();
     }
   };
 
@@ -640,7 +520,6 @@ export function PortfolioApp() {
     });
     if (res.ok) {
       await fetchPortfolio(false);
-      await fetchReports();
     }
   };
 
@@ -838,8 +717,6 @@ export function PortfolioApp() {
   const totalUnrealizedNum = Number(activeSummary.totalUnrealizedPlToman);
   const totalPlNum = Number(activeSummary.totalPlToman);
 
-  const fabahonarPos = portfolio.positions.find((p) => p.ticker === "فباهنر");
-
   const filteredTransactions = portfolio.transactions.filter((tx) => {
     if (txFilterSymbolId !== "all" && String(tx.symbolId) !== txFilterSymbolId) {
       return false;
@@ -849,6 +726,13 @@ export function PortfolioApp() {
     }
     return true;
   });
+
+  const navItems = [
+    { id: "dashboard", label: t.navDashboard, icon: BarChart3 },
+    { id: "stock_detail", label: t.navStockDetail, icon: Sliders },
+    { id: "transactions", label: t.navTransactions, icon: Layers },
+    { id: "brokers", label: t.navBrokers, icon: Settings },
+  ];
 
   return (
     <div
@@ -874,7 +758,7 @@ export function PortfolioApp() {
         }`}
       >
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          {/* Brand & Market Status Pill */}
+          {/* Brand */}
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-black text-base">
@@ -888,30 +772,6 @@ export function PortfolioApp() {
                   {t.appSubtitle}
                 </div>
               </div>
-            </div>
-
-            <div
-              className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ${
-                portfolio.marketStatus.isOpen
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                  : "bg-amber-500/10 border-amber-500/30 text-amber-400"
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  portfolio.marketStatus.isOpen
-                    ? "bg-emerald-400 animate-pulse"
-                    : "bg-amber-400"
-                }`}
-              />
-              <span>{t[portfolio.marketStatus.statusLabelKey]}</span>
-              <span className="opacity-75 font-mono">
-                (
-                {lang === "fa"
-                  ? toPersianDigits(portfolio.marketStatus.tehranTimeStr)
-                  : portfolio.marketStatus.tehranTimeStr}{" "}
-                IRST)
-              </span>
             </div>
           </div>
 
@@ -954,22 +814,6 @@ export function PortfolioApp() {
               </span>
             </button>
 
-            {/* Take Daily Snapshot Button */}
-            <button
-              type="button"
-              onClick={handleTakeSnapshot}
-              disabled={takingSnapshot}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
-                isDark
-                  ? "bg-slate-900 border-slate-700 hover:bg-slate-800 text-amber-400"
-                  : "bg-white border-slate-300 hover:bg-slate-50 text-amber-600"
-              }`}
-              title={t.takeSnapshot}
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">{t.takeSnapshot}</span>
-            </button>
-
             {/* Add Buy / Sell Transaction CTA */}
             <button
               type="button"
@@ -982,6 +826,16 @@ export function PortfolioApp() {
             >
               <Plus className="w-4 h-4" />
               <span>{t.addTransaction}</span>
+            </button>
+
+            {/* Cash Wallet CTA */}
+            <button
+              type="button"
+              onClick={() => setCashModalOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/20 transition"
+            >
+              <Wallet className="w-4 h-4" />
+              <span>{t.cashWallet}</span>
             </button>
 
             {/* FA / EN Language Toggle */}
@@ -1012,55 +866,84 @@ export function PortfolioApp() {
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-
-            {/* Logout Button */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className={`p-1.5 rounded-lg border transition ${
-                isDark
-                  ? "bg-slate-900 border-slate-700 text-rose-400 hover:bg-rose-500/10"
-                  : "bg-white border-slate-300 text-rose-600 hover:bg-rose-50"
-              }`}
-              title={`${t.logout} (${portfolio.user.username})`}
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
-        </div>
-
-        {/* Navigation Tabs Bar */}
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex items-center gap-2 overflow-x-auto py-2 border-t border-slate-800/40">
-          {[
-            { id: "dashboard", label: t.navDashboard, icon: BarChart3 },
-            { id: "stock_detail", label: t.navStockDetail, icon: Sliders },
-            { id: "transactions", label: t.navTransactions, icon: Layers },
-            { id: "ai_reports", label: t.navAiReports, icon: Sparkles },
-            { id: "settings", label: t.navSettings, icon: Settings },
-          ].map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id as ActiveTab)}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
-                  isActive
-                    ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/40"
-                    : "opacity-70 hover:opacity-100"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
         </div>
       </header>
 
+      {/* Sidebar */}
+      <aside
+        className={`fixed top-16 bottom-0 left-0 z-20 w-72 border-r flex flex-col ${
+          isDark
+            ? "bg-[#0B0F17] border-slate-800 text-slate-300"
+            : "bg-white border-slate-200 text-slate-700"
+        }`}
+      >
+        <div className="flex flex-col h-full">
+          {/* Navigation */}
+          <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id as ActiveTab)}
+                  className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+                    isActive
+                      ? "bg-emerald-500/20 text-emerald-400"
+                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Settings & Logout */}
+          <div className={`p-3 flex-shrink-0 sticky bottom-0 z-10 border-t ${
+            isDark
+              ? "border-slate-800/40 bg-[#0B0F17]/90 backdrop-blur-sm"
+              : "border-slate-200/40 bg-white/90 backdrop-blur-sm"
+          }`}>
+            <div className="space-y-2">
+              {/* Settings Button */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("settings")}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border transition ${
+                  isDark
+                    ? "bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800"
+                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                }`}
+                title={t.navSettings}
+              >
+                <Settings className="w-4 h-4" />
+                <span>{t.navSettings}</span>
+              </button>
+              {/* Logout Button */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border transition ${
+                  isDark
+                    ? "bg-slate-900 border-slate-700 text-rose-400 hover:bg-rose-500/10"
+                    : "bg-white border-slate-300 text-rose-600 hover:bg-rose-50"
+                }`}
+                title={`${t.logout} (${portfolio.user.username})`}
+              >
+                <LogOut className="w-4 h-4" />
+                <span>{t.logout}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
       {/* Main Content Container */}
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="max-w-[1600px] pl-72 pr-4 sm:pr-6 py-6 space-y-6">
         {/* ================= VIEW 1: DASHBOARD ================= */}
         {activeTab === "dashboard" && (
           <>
@@ -1083,15 +966,18 @@ export function PortfolioApp() {
                   </span>
                   <span className="text-xs opacity-70">{t.toman}</span>
                 </div>
-                <div className="mt-2 text-[11px] opacity-65 flex items-center justify-between">
+                <div className="mt-2 text-[11px] opacity-65 flex items-center justify-between gap-2">
                   <span>{showWithFees ? t.withFees : t.withoutFees}</span>
-                  {fabahonarPos && Number(fabahonarPos.totalLeftoverCashToman) > 0 && (
-                    <span className="text-amber-400 font-mono">
-                      {t.leftoverCashLabel}:{" "}
-                      {formatToman(fabahonarPos.totalLeftoverCashToman, lang)}{" "}
-                      {t.toman}
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCashModalOpen(true)}
+                    className="text-amber-400 font-mono hover:underline"
+                    title={t.cashWallet}
+                  >
+                    {t.cashBalance}:{" "}
+                    {formatToman(portfolio.cashAccount.balanceToman, lang)}{" "}
+                    {t.toman}
+                  </button>
                 </div>
               </div>
 
@@ -1221,150 +1107,6 @@ export function PortfolioApp() {
                 </div>
               </div>
             </div>
-
-            {/* Interactive Acceptance Test Verifier Card (فباهنر) */}
-            {fabahonarPos && (
-              <div
-                className={`rounded-xl border p-4 ${
-                  isDark
-                    ? "bg-emerald-950/20 border-emerald-800/50"
-                    : "bg-emerald-50/80 border-emerald-200"
-                }`}
-              >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-400">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{t.acceptanceVerifierTitle}</span>
-                    </div>
-                    <p className="text-xs opacity-80">
-                      {t.acceptanceVerifierDesc}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-mono tabular-nums">
-                      <span>
-                        {t.sharesHeld}:{" "}
-                        <strong className="text-emerald-400">
-                          {formatNumber(fabahonarPos.sharesHeld, lang)}
-                        </strong>
-                      </span>
-                      <span>
-                        {t.avgBuyCost}:{" "}
-                        <strong>
-                          {formatToman(
-                            showWithFees
-                              ? fabahonarPos.withFees.avgCostToman
-                              : fabahonarPos.withoutFees.avgCostToman,
-                            lang,
-                            2
-                          )}{" "}
-                          {t.toman}
-                        </strong>
-                      </span>
-                      <span>
-                        {t.totalCost}:{" "}
-                        <strong>
-                          {formatToman(
-                            showWithFees
-                              ? fabahonarPos.withFees.totalCostToman
-                              : fabahonarPos.withoutFees.totalCostToman,
-                            lang
-                          )}{" "}
-                          {t.toman}
-                        </strong>
-                      </span>
-                      <span>
-                        {t.leftoverCashLabel}:{" "}
-                        <strong className="text-amber-400">
-                          {formatToman(
-                            fabahonarPos.totalLeftoverCashToman,
-                            lang
-                          )}{" "}
-                          {t.toman}
-                        </strong>
-                      </span>
-                      <span>
-                        {t.currentValue} (@{" "}
-                        {formatToman(fabahonarPos.currentPriceToman, lang)}):{" "}
-                        <strong>
-                          {formatToman(
-                            showWithFees
-                              ? fabahonarPos.withFees.currentValueToman
-                              : fabahonarPos.withoutFees.currentValueToman,
-                            lang
-                          )}{" "}
-                          {t.toman}
-                        </strong>
-                      </span>
-                      <span>
-                        {t.unrealizedPl}:{" "}
-                        <strong
-                          className={
-                            Number(fabahonarPos.withoutFees.unrealizedPlToman) >=
-                            0
-                              ? "text-emerald-400"
-                              : "text-rose-400"
-                          }
-                        >
-                          {formatToman(
-                            showWithFees
-                              ? fabahonarPos.withFees.unrealizedPlToman
-                              : fabahonarPos.withoutFees.unrealizedPlToman,
-                            lang
-                          )}{" "}
-                          {t.toman} (
-                          {formatPercent(
-                            showWithFees
-                              ? fabahonarPos.withFees.unrealizedPlPct
-                              : fabahonarPos.withoutFees.unrealizedPlPct,
-                            lang
-                          )}
-                          )
-                        </strong>
-                      </span>
-                      {Number(fabahonarPos.withoutFees.realizedPlToman) !== 0 && (
-                        <span>
-                          {t.realizedPl}:{" "}
-                          <strong className="text-emerald-400">
-                            {formatToman(
-                              showWithFees
-                                ? fabahonarPos.withFees.realizedPlToman
-                                : fabahonarPos.withoutFees.realizedPlToman,
-                              lang,
-                              2
-                            )}{" "}
-                            {t.toman}
-                          </strong>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {[
-                      { step: 1, label: t.runStep1 },
-                      { step: 2, label: t.runStep2 },
-                      { step: 3, label: t.runStep3 },
-                    ].map((s) => (
-                      <button
-                        key={s.step}
-                        type="button"
-                        onClick={() => handleRunAcceptanceStep(s.step)}
-                        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-                          activeAcceptanceStep === s.step
-                            ? "bg-emerald-600 text-white border-emerald-500"
-                            : isDark
-                            ? "bg-slate-900 border-slate-700 hover:bg-slate-800"
-                            : "bg-white border-slate-300 hover:bg-slate-100"
-                        }`}
-                      >
-                        <Play className="w-3 h-3" />
-                        <span>{s.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Positions Table */}
             <div
@@ -1603,22 +1345,6 @@ export function PortfolioApp() {
                                   ? "جزئیات و شبیه‌ساز"
                                   : "Detail / What-If"}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleGenerateAiReport(pos.symbolId)
-                                }
-                                disabled={generatingReportSymId === pos.symbolId}
-                                className="px-2.5 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 font-semibold flex items-center gap-1 transition"
-                                title={t.generateAiReport}
-                              >
-                                <Sparkles className="w-3 h-3" />
-                                <span className="hidden xl:inline">
-                                  {generatingReportSymId === pos.symbolId
-                                    ? "..."
-                                    : "AI"}
-                                </span>
-                              </button>
                             </div>
                           </td>
                         </tr>
@@ -1751,25 +1477,6 @@ export function PortfolioApp() {
                 ))}
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleGenerateAiReport(selectedPosition.symbolId)
-                  }
-                  disabled={
-                    generatingReportSymId === selectedPosition.symbolId
-                  }
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow-lg transition"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>
-                    {generatingReportSymId === selectedPosition.symbolId
-                      ? t.generatingAiReport
-                      : t.generateAiReport}
-                  </span>
-                </button>
-              </div>
             </div>
 
             {/* Side-by-Side Comparison: Without Fees vs With Broker Fees & Tax */}
@@ -2515,10 +2222,9 @@ export function PortfolioApp() {
                                 type: tx.type,
                                 priceToman: tx.priceToman,
                                 shares: tx.shares,
-                                investedAmountInputToman:
-                                  tx.investedAmountInputToman,
                                 jalaliDateEn: tx.jalaliDateEn,
                                 note: tx.note,
+                                brokerId: tx.brokerId ?? null,
                               });
                               setTxModalOpen(true);
                             }}
@@ -2545,169 +2251,182 @@ export function PortfolioApp() {
           </div>
         )}
 
-        {/* ================= VIEW 4: PHASE 2 AI REPORTS ================= */}
-        {activeTab === "ai_reports" && (
-          <div className="space-y-6">
+        {/* ================= VIEW: BROKERS ================= */}
+        {activeTab === "brokers" && (
+          <div className="max-w-xl space-y-6">
+            {/* Iranian Defaults (Read-Only Reference) */}
             <div
-              className={`rounded-xl border p-5 flex flex-wrap items-center justify-between gap-4 ${
-                isDark
-                  ? "bg-[#111827] border-slate-800"
-                  : "bg-white border-slate-200 shadow-sm"
-              }`}
-            >
-              <div>
-                <h2 className="text-base font-extrabold flex items-center gap-2 text-purple-400">
-                  <Sparkles className="w-5 h-5" />
-                  <span>{t.aiReportTitle}</span>
-                </h2>
-                <p className="text-xs opacity-75 mt-1">{t.aiDisclaimer}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {portfolio.positions.map((pos) => (
-                  <button
-                    key={pos.symbolId}
-                    type="button"
-                    onClick={() => handleGenerateAiReport(pos.symbolId)}
-                    disabled={generatingReportSymId === pos.symbolId}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow transition disabled:opacity-50"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>
-                      {generatingReportSymId === pos.symbolId
-                        ? t.generatingAiReport
-                        : `${t.generateAiReport} — ${pos.ticker}`}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {savedReports.map((rep) => (
-                <div
-                  key={rep.id}
-                  className={`rounded-xl border p-5 space-y-4 ${
-                    isDark
-                      ? "bg-[#111827] border-slate-800"
-                      : "bg-white border-slate-200 shadow-sm"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/60">
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-lg bg-purple-500/15 text-purple-300 font-extrabold text-sm">
-                        {rep.reportData.ticker}
-                      </span>
-                      <span className="font-bold text-sm">
-                        {rep.reportData.nameFa}
-                      </span>
-                    </div>
-                    <div className="text-xs font-mono opacity-70">
-                      {rep.jalaliCreatedAt} | Model: {rep.provider}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
-                    <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1">
-                      <div className="font-bold text-emerald-400">
-                        {t.boardStatusSection}
-                      </div>
-                      <p>{rep.reportData.boardStatus}</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1">
-                      <div className="font-bold text-amber-400">
-                        {t.moneyFlowSection}
-                      </div>
-                      <p>{rep.reportData.moneyFlow}</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1">
-                      <div className="font-bold text-sky-400">
-                        {t.codalSection}
-                      </div>
-                      <p>{rep.reportData.codalAnnouncements}</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1">
-                      <div className="font-bold text-purple-400">
-                        {t.monthlyNewsSection}
-                      </div>
-                      <p>{rep.reportData.monthlyReportNews}</p>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 text-xs space-y-2">
-                    <div className="font-bold text-emerald-400">
-                      {t.scenariosSection}
-                    </div>
-                    <ul className="space-y-1.5 list-disc list-inside">
-                      <li className="text-emerald-300">
-                        {rep.reportData.scenarios?.bull}
-                      </li>
-                      <li className="text-sky-300">
-                        {rep.reportData.scenarios?.range}
-                      </li>
-                      <li className="text-rose-300">
-                        {rep.reportData.scenarios?.bear}
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-800/40 space-y-1">
-                      <div className="font-bold text-emerald-400">
-                        {t.plSummarySection}
-                      </div>
-                      <p>{rep.reportData.plSummary}</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-800/40 space-y-1">
-                      <div className="font-bold text-amber-400">
-                        {t.riskPlanSection}
-                      </div>
-                      <p>{rep.reportData.riskPlan}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ================= VIEW 5: SETTINGS & FEES ================= */}
-        {activeTab === "settings" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <form
-              onSubmit={handleSaveSettings}
-              className={`rounded-xl border p-6 space-y-5 ${
+              className={`rounded-xl border p-6 space-y-4 ${
                 isDark
                   ? "bg-[#111827] border-slate-800"
                   : "bg-white border-slate-200 shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">
-                <h2 className="text-sm font-bold text-emerald-400">
+                <h2 className="text-sm font-bold text-amber-400">
                   {t.settingsFeesSection}
                 </h2>
+                <span className="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-bold">
+                  {lang === "fa" ? "فقط خواندنی" : "Read-Only"}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <label className="block mb-1 opacity-60">{t.buyFeeLabel}</label>
+                  <div className="font-mono font-bold text-amber-400 tabular-nums">
+                    0.3712%
+                  </div>
+                </div>
+                <div>
+                  <label className="block mb-1 opacity-60">{t.sellFeeLabel}</label>
+                  <div className="font-mono font-bold text-amber-400 tabular-nums">
+                    0.38%
+                  </div>
+                </div>
+                <div>
+                  <label className="block mb-1 opacity-60">{t.sellTaxLabel}</label>
+                  <div className="font-mono font-bold text-amber-400 tabular-nums">
+                    0.50%
+                  </div>
+                </div>
+              </div>
+              <p className="text-[10px] opacity-50">
+                {lang === "fa"
+                  ? "نرخ‌های پیش‌فرض بورس ایران قابل ویرایش نیستند. برای نرخ‌های سفارشی، یک بروسه جدید بسازید."
+                  : "Iranian Bourse default rates are read-only. Create a new broker for custom rates."}
+              </p>
+            </div>
+
+            {/* Broker List Management */}
+            <div className={`rounded-xl border p-6 space-y-5 ${
+              isDark
+                ? "bg-[#111827] border-slate-800"
+                : "bg-white border-slate-200 shadow-sm"
+            }`}>
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">
+                <h2 className="text-sm font-bold text-purple-400">{t.brokerListTitle}</h2>
                 <button
                   type="button"
                   onClick={() => {
-                    setBuyFeeInput("0.3712");
-                    setSellFeeInput("0.38");
-                    setSellTaxInput("0.50");
+                    setEditingBroker(null);
+                    setBrokerNameInput("");
+                    setBrokerBuyFeeInput("0.3712");
+                    setBrokerSellFeeInput("0.38");
+                    setBrokerSellTaxInput("0.50");
+                    setBrokerModalOpen(true);
                   }}
                   className="text-xs text-sky-400 hover:underline"
                 >
-                  {t.resetDefaultFees}
+                  {t.createBrokerBtn}
                 </button>
+              </div>
+              <div className="space-y-2">
+                {brokers.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg border bg-slate-50/30"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className={`font-bold ${b.isDefault ? "text-emerald-400" : "text-purple-400"}`}>
+                        {b.name}
+                      </span>
+                      {b.isDefault && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">
+                          {lang === "fa" ? "پیش‌فرض" : "Default"}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-mono">
+                      <span className="opacity-70">
+                        {lang === "fa"
+                          ? `خرید: ${formatPercent(b.buyFeePct)} | فروش: ${formatPercent(b.sellFeePct)} | مالیت: ${formatPercent(b.sellTaxPct)}`
+                          : `Buy: ${formatPercent(b.buyFeePct)} | Sell: ${formatPercent(b.sellFeePct)} | Tax: ${formatPercent(b.sellTaxPct)}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {!b.isDefault && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefaultBroker(b.id)}
+                          className="px-2 py-1 rounded text-[10px] font-bold border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 transition"
+                          title={t.setDefaultBrokerBtn}
+                        >
+                          {t.setDefaultBrokerBtn}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBroker(b);
+                          setBrokerNameInput(b.name);
+                          setBrokerBuyFeeInput(
+                            (Number(b.buyFeePct) * 100).toFixed(4)
+                          );
+                          setBrokerSellFeeInput(
+                            (Number(b.sellFeePct) * 100).toFixed(2)
+                          );
+                          setBrokerSellTaxInput(
+                            (Number(b.sellTaxPct) * 100).toFixed(2)
+                          );
+                          setBrokerModalOpen(true);
+                        }}
+                        className="px-2 py-1 rounded text-[10px] font-bold border border-purple-500/30 text-purple-400 hover:bg-purple-500/10 transition"
+                        title={t.updateBrokerBtn}
+                      >
+                        {t.updateBrokerBtn}
+                      </button>
+                      {!b.isDefault && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBroker(b.id)}
+                          className="px-2 py-1 rounded text-[10px] font-bold border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 transition"
+                          title={t.deleteBrokerBtn}
+                        >
+                          {t.deleteBrokerBtn}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {brokers.length === 0 && (
+                  <div className="text-xs opacity-60 text-center py-4">
+                    {lang === "fa"
+                      ? "هیچ Brokerی ثبت نشده است."
+                      : "No brokers yet."}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= VIEW: SETTINGS ================= */}
+        {activeTab === "settings" && (
+          <div className="max-w-xl">
+            <form
+              onSubmit={handleSaveSettings}
+              className={`rounded-xl border p-6 space-y-6 ${
+                isDark
+                  ? "bg-[#111827] border-slate-800"
+                  : "bg-white border-slate-200 shadow-sm"
+              }`}
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">
+                <h2 className="text-sm font-bold text-sky-400">
+                  {t.marketScheduleSection}
+                </h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
                   <label className="block mb-1.5 opacity-80">
-                    {t.buyFeeLabel}
+                    {t.marketOpenTimeLabel}
                   </label>
                   <input
                     type="text"
                     dir="ltr"
-                    value={buyFeeInput}
-                    onChange={(e) => setBuyFeeInput(e.target.value)}
+                    value={marketOpenInput}
+                    onChange={(e) => setMarketOpenInput(e.target.value)}
                     className={`w-full rounded-lg border px-3 py-2 font-mono ${
                       isDark
                         ? "bg-slate-950 border-slate-700"
@@ -2717,13 +2436,13 @@ export function PortfolioApp() {
                 </div>
                 <div>
                   <label className="block mb-1.5 opacity-80">
-                    {t.sellFeeLabel}
+                    {t.marketCloseTimeLabel}
                   </label>
                   <input
                     type="text"
                     dir="ltr"
-                    value={sellFeeInput}
-                    onChange={(e) => setSellFeeInput(e.target.value)}
+                    value={marketCloseInput}
+                    onChange={(e) => setMarketCloseInput(e.target.value)}
                     className={`w-full rounded-lg border px-3 py-2 font-mono ${
                       isDark
                         ? "bg-slate-950 border-slate-700"
@@ -2733,81 +2452,25 @@ export function PortfolioApp() {
                 </div>
                 <div>
                   <label className="block mb-1.5 opacity-80">
-                    {t.sellTaxLabel}
+                    {t.snapshotTimeLabel}
                   </label>
                   <input
                     type="text"
                     dir="ltr"
-                    value={sellTaxInput}
-                    onChange={(e) => setSellTaxInput(e.target.value)}
+                    value={snapshotTimeInput}
+                    onChange={(e) => setSnapshotTimeInput(e.target.value)}
                     className={`w-full rounded-lg border px-3 py-2 font-mono ${
                       isDark
                         ? "bg-slate-950 border-slate-700"
                         : "bg-slate-50 border-slate-300"
                     }`}
                   />
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-800/60 space-y-4">
-                <h3 className="text-sm font-bold text-sky-400">
-                  {t.marketScheduleSection}
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div>
-                    <label className="block mb-1.5 opacity-80">
-                      {t.marketOpenTimeLabel}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={marketOpenInput}
-                      onChange={(e) => setMarketOpenInput(e.target.value)}
-                      className={`w-full rounded-lg border px-3 py-2 font-mono ${
-                        isDark
-                          ? "bg-slate-950 border-slate-700"
-                          : "bg-slate-50 border-slate-300"
-                      }`}
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1.5 opacity-80">
-                      {t.marketCloseTimeLabel}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={marketCloseInput}
-                      onChange={(e) => setMarketCloseInput(e.target.value)}
-                      className={`w-full rounded-lg border px-3 py-2 font-mono ${
-                        isDark
-                          ? "bg-slate-950 border-slate-700"
-                          : "bg-slate-50 border-slate-300"
-                      }`}
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1.5 opacity-80">
-                      {t.snapshotTimeLabel}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={snapshotTimeInput}
-                      onChange={(e) => setSnapshotTimeInput(e.target.value)}
-                      className={`w-full rounded-lg border px-3 py-2 font-mono ${
-                        isDark
-                          ? "bg-slate-950 border-slate-700"
-                          : "bg-slate-50 border-slate-300"
-                      }`}
-                    />
-                  </div>
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg transition"
+                className="w-full px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg transition"
               >
                 {t.saveSettings}
               </button>
@@ -2912,12 +2575,175 @@ export function PortfolioApp() {
           );
         }}
         symbolsCatalog={portfolio.symbolsCatalog}
+        brokers={brokers}
         heldSharesBySymbolId={heldSharesBySymbolId}
         lang={lang}
         theme={theme}
         editTx={editTx}
         defaultSymbolId={txDefaultSymbolId}
+        availableCashToman={portfolio.cashAccount.balanceToman}
       />
+
+      {/* Cash Wallet Modal */}
+      <CashModal
+        open={cashModalOpen}
+        onClose={() => setCashModalOpen(false)}
+        onSubmitted={(updated) => {
+          syncFromPortfolioData(updated as PortfolioApiResponse);
+          showToast(
+            lang === "fa"
+              ? "موجودی نقد به‌روزرسانی شد."
+              : "Cash balance updated."
+          );
+        }}
+        balanceToman={portfolio.cashAccount.balanceToman}
+        lang={lang}
+        theme={theme}
+      />
+
+      {/* Broker Add/Edit Modal */}
+      {brokerModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setBrokerModalOpen(false);
+          }}
+        >
+          <div
+            dir={lang === "fa" ? "rtl" : "ltr"}
+            className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl ${
+              isDark
+                ? "bg-slate-900 border-slate-800 text-slate-100"
+                : "bg-white border-slate-200 text-slate-900"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-slate-700/40">
+              <h3 className="text-lg font-bold">
+                {editingBroker ? t.updateBrokerBtn : t.createBrokerBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setBrokerModalOpen(false);
+                  setEditingBroker(null);
+                }}
+                className="p-1.5 rounded-lg hover:bg-slate-800/50 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (editingBroker) {
+                  handleUpdateBroker();
+                } else {
+                  handleCreateBroker();
+                }
+              }}
+              className="mt-4 space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-medium mb-1.5 opacity-80">
+                  {t.brokerNameLabel}
+                </label>
+                <input
+                  type="text"
+                  value={brokerNameInput}
+                  onChange={(e) => setBrokerNameInput(e.target.value)}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                    isDark
+                      ? "bg-slate-950 border-slate-700 text-slate-100"
+                      : "bg-white border-slate-300 text-slate-900"
+                  }`}
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <label className="block mb-1.5 opacity-80">
+                    {t.buyFeeRateLabel}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={brokerBuyFeeInput}
+                    onChange={(e) =>
+                      setBrokerBuyFeeInput(normalizeNumericInput(e.target.value))
+                    }
+                    className={`w-full rounded-lg border px-3 py-2 font-mono ${
+                      isDark
+                        ? "bg-slate-950 border-slate-700"
+                        : "bg-slate-50 border-slate-300"
+                    }`}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1.5 opacity-80">
+                    {t.sellFeeRateLabel}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={brokerSellFeeInput}
+                    onChange={(e) =>
+                      setBrokerSellFeeInput(normalizeNumericInput(e.target.value))
+                    }
+                    className={`w-full rounded-lg border px-3 py-2 font-mono ${
+                      isDark
+                        ? "bg-slate-950 border-slate-700"
+                        : "bg-slate-50 border-slate-300"
+                    }`}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1.5 opacity-80">
+                    {t.sellTaxRateLabel}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={brokerSellTaxInput}
+                    onChange={(e) =>
+                      setBrokerSellTaxInput(normalizeNumericInput(e.target.value))
+                    }
+                    className={`w-full rounded-lg border px-3 py-2 font-mono ${
+                      isDark
+                        ? "bg-slate-950 border-slate-700"
+                        : "bg-slate-50 border-slate-300"
+                    }`}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrokerModalOpen(false);
+                    setEditingBroker(null);
+                  }}
+                  className="px-4 py-2 rounded-lg text-xs font-medium border border-slate-700 hover:bg-slate-800/50 transition"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition"
+                >
+                  {editingBroker ? t.updateBrokerBtn : t.createBrokerBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

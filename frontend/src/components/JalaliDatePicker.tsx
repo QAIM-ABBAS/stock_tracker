@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
 import {
   JALALI_MONTHS_FA,
   JALALI_MONTHS_EN,
@@ -14,6 +14,8 @@ interface JalaliDatePickerProps {
   lang: "fa" | "en";
   theme: "dark" | "light";
   label?: string;
+  /** When true the field can be cleared; an empty value means "today". */
+  optional?: boolean;
 }
 
 export function JalaliDatePicker({
@@ -22,6 +24,7 @@ export function JalaliDatePicker({
   lang,
   theme,
   label,
+  optional = false,
 }: JalaliDatePickerProps) {
   const todayJalali = gregorianToJalali(new Date());
   const normalizedVal = normalizeNumericInput(value || "").replace(/-/g, "/");
@@ -100,13 +103,29 @@ export function JalaliDatePicker({
             const raw = normalizeNumericInput(e.target.value);
             onChange(raw);
           }}
-          placeholder="1404/01/25"
+          placeholder={
+            optional
+              ? lang === "fa"
+                ? "امروز (اختیاری)"
+                : "Today (optional)"
+              : "1404/01/25"
+          }
           className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
             isDark
               ? "bg-slate-900 border-slate-700 text-slate-100"
               : "bg-white border-slate-300 text-slate-900"
-          }`}
+          } ${optional ? "pr-16" : ""}`}
         />
+        {optional && normalizedVal && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="absolute right-9 p-1 rounded hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 transition"
+            title={lang === "fa" ? "پاک کردن (امروز)" : "Clear (use today)"}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}

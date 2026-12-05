@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import settings
-from .routers import auth, health, portfolio, reports, settings as settings_router, snapshots, symbols, transactions
+from .routers import auth, brokers, health, portfolio, reports, settings as settings_router, snapshots, symbols, transactions
 from .scheduler import start_scheduler, stop_scheduler
 from .services.seed import ensure_seeded
 
@@ -68,6 +68,7 @@ async def validation_exception_handler(request, exc: RequestValidationError):
 
 for router in (
     auth.router,
+    brokers.router,
     portfolio.router,
     transactions.router,
     symbols.router,

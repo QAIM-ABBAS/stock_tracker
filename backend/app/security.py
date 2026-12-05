@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import User, UserSettings
+from .models import Broker, User, UserSettings
 
 JWT_ALGORITHM = "HS256"
 _BCRYPT_MAX_BYTES = 72  # bcryptjs truncates silently; match that behaviour
@@ -172,6 +172,64 @@ def get_or_create_user_settings(db: Session, user_id: int) -> UserSettings:
         show_with_fees=False,
         language="fa",
         theme="dark",
+    )
+    db.add(created)
+    db.commit()
+    db.refresh(created)
+    return created
+
+
+def get_or_create_cash_account(db: Session, user_id: int):
+    """Returns the user's cash account row, creating it with a zero balance if missing."""
+    from .models import CashAccount
+
+    existing = (
+        db.execute(select(CashAccount).where(CashAccount.user_id == user_id))
+        .scalars()
+        .first()
+    )
+    if existing:
+        return existing
+
+    created = CashAccount(user_id=user_id, balance_toman="0")
+    db.add(created)
+    db.commit()
+    db.refresh(created)
+    return created
+
+
+def get_or_create_default_broker(db: Session, user_id: int) -> Broker:
+    """Returns the user's default broker, creating one with standard Iranian fees if missing."""
+    existing = (
+        db.execute(
+            select(Broker).where(Broker.user_id == user_id, Broker.is_default == True)  # noqa: E712
+        )
+        .scalars()
+        .first()
+    )
+    if existing:
+        return existing
+
+    # If user has any broker but no default, make the first one the default.
+    first_broker = (
+        db.execute(select(Broker).where(Broker.user_id == user_id).order_by(Broker.id.asc()))
+        .scalars()
+        .first()
+    )
+    if first_broker:
+        first_broker.is_default = True
+        db.add(first_broker)
+        db.commit()
+        db.refresh(first_broker)
+        return first_broker
+
+    created = Broker(
+        user_id=user_id,
+        name="بورسرا",
+        buy_fee_pct="0.003712",
+        sell_fee_pct="0.003800",
+        sell_tax_pct="0.005000",
+        is_default=True,
     )
     db.add(created)
     db.commit()

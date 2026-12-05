@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import error, require_user
 from ..models import ManualPrice, StockNote, Symbol, Target, Transaction, User
+from ..security import get_or_create_cash_account
 from ..services.portfolio_service import get_user_portfolio_state
-from ..utils.format import normalize_numeric_input
+from ..utils.format import dec_str, normalize_numeric_input
 from ..utils.jalali import jalali_to_gregorian_utc
 
 router = APIRouter(prefix="/api/portfolio", tags=["portfolio"])
@@ -49,6 +50,38 @@ def portfolio_action(
 ):
     body = body or {}
     action = str(body.get("action") or "")
+
+    if action in ("add_cash", "cash_adjust"):
+        raw_amount = normalize_numeric_input(str(body.get("amountToman") or ""))
+        if not raw_amount:
+            return error(400, "مبلغ نامعتبر است. / Invalid amount.")
+        try:
+            amount = Decimal(raw_amount)
+        except Exception:  # noqa: BLE001
+            return error(400, "مبلغ نامعتبر است. / Invalid amount.")
+        if amount <= 0:
+            return error(400, "مبلغ باید بزرگتر از صفر باشد. / Amount must be positive.")
+
+        # `cash_adjust` may withdraw; the legacy `add_cash` action only ever deposits.
+        direction = str(body.get("direction") or "add")
+        if action == "add_cash":
+            direction = "add"
+
+        cash = get_or_create_cash_account(db, user.id)
+        if direction == "deduct":
+            if amount > cash.balance_toman:
+                return error(
+                    400,
+                    f"مبلغ برداشت بیشتر از موجودی نقد است. موجودی: {dec_str(cash.balance_toman)} "
+                    f"تومان. / Withdrawal exceeds the available cash balance of "
+                    f"{dec_str(cash.balance_toman)} Toman.",
+                )
+            cash.balance_toman = cash.balance_toman - amount
+        else:
+            cash.balance_toman = cash.balance_toman + amount
+        cash.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"ok": True, **get_user_portfolio_state(db, user.id)}
 
     if action == "manual_price":
         symbol_id = int(body.get("symbolId") or 0)

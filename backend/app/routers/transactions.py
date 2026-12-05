@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import error, require_user
-from ..models import Symbol, Transaction, User
+from ..models import Broker, CashAccount, Symbol, Transaction, User
+from ..security import get_or_create_cash_account
 from ..services.calculator import (
     InsufficientSharesError,
     TransactionRecord,
@@ -20,7 +21,7 @@ from ..services.calculator import (
     calculate_position,
 )
 from ..services.portfolio_service import get_user_portfolio_state
-from ..utils.format import normalize_numeric_input
+from ..utils.format import dec_str, normalize_numeric_input
 from ..utils.jalali import jalali_to_gregorian_utc
 
 router = APIRouter(prefix="/api/transactions", tags=["transactions"])
@@ -66,6 +67,8 @@ def create_transaction(
     shares_raw = normalize_numeric_input(str(body.get("shares") or ""))
     amount_raw = normalize_numeric_input(str(body.get("investedAmountToman") or ""))
     note = str(body.get("note") or "").strip()
+    broker_id = body.get("brokerId")
+    broker_id = int(broker_id) if broker_id not in (None, "") else None
 
     if not symbol_id or not price_raw or Decimal(price_raw) <= 0:
         return error(
@@ -77,6 +80,16 @@ def create_transaction(
     if symbol is None:
         return error(404, "Symbol not found")
 
+    broker = None
+    if broker_id is not None:
+        broker = (
+            db.execute(select(Broker).where(Broker.id == broker_id, Broker.user_id == user.id))
+            .scalars()
+            .first()
+        )
+        if broker is None:
+            return error(404, "Broker not found or does not belong to you.")
+
     try:
         tx_date = _parse_transaction_date(body.get("jalaliDate"), body.get("date"))
     except ValueError as exc:
@@ -85,6 +98,7 @@ def create_transaction(
     final_shares: Decimal
     invested_input: Optional[Decimal] = None
     leftover_cash = Decimal("0")
+    cash_account = get_or_create_cash_account(db, user.id)
 
     if tx_type == "buy":
         if amount_raw and Decimal(amount_raw) > 0 and (
@@ -109,6 +123,16 @@ def create_transaction(
                 400,
                 "تعداد سهام یا مبلغ سرمایه‌گذاری را وارد کنید. / "
                 "Enter either share count or invested amount.",
+            )
+
+        # Every buy spends from the uninvested cash wallet.
+        if invested_input is not None and cash_account.balance_toman < invested_input:
+            return error(
+                400,
+                f"موجودی نقد کافی نیست. موجودی: {dec_str(cash_account.balance_toman)} تومان، "
+                f"هزینه خرید: {dec_str(invested_input)} تومان. / Insufficient cash balance. "
+                f"Available: {dec_str(cash_account.balance_toman)} Toman, "
+                f"cost: {dec_str(invested_input)} Toman.",
             )
     else:
         if not shares_raw or Decimal(shares_raw) <= 0:
@@ -163,6 +187,7 @@ def create_transaction(
         Transaction(
             user_id=user.id,
             symbol_id=symbol_id,
+            broker_id=broker.id if broker else None,
             type=tx_type,
             price_toman=Decimal(price_raw),
             shares=final_shares,
@@ -172,6 +197,13 @@ def create_transaction(
             note=note or None,
         )
     )
+    if tx_type == "buy" and invested_input is not None:
+        cash_account.balance_toman = cash_account.balance_toman - invested_input
+        cash_account.updated_at = datetime.now(timezone.utc)
+    elif tx_type == "sell":
+        proceeds = final_shares * Decimal(price_raw)
+        cash_account.balance_toman = cash_account.balance_toman + proceeds
+        cash_account.updated_at = datetime.now(timezone.utc)
     db.commit()
 
     state = get_user_portfolio_state(db, user.id)
@@ -201,6 +233,8 @@ def update_transaction(
     shares_raw = normalize_numeric_input(str(body.get("shares") or ""))
     amount_raw = normalize_numeric_input(str(body.get("investedAmountToman") or ""))
     note = str(body.get("note") or "").strip()
+    broker_id = body.get("brokerId")
+    broker_id = int(broker_id) if broker_id not in (None, "") else None
 
     existing_tx = (
         db.execute(
@@ -220,6 +254,16 @@ def update_transaction(
         .first()
     )
 
+    broker = None
+    if broker_id is not None:
+        broker = (
+            db.execute(select(Broker).where(Broker.id == broker_id, Broker.user_id == user.id))
+            .scalars()
+            .first()
+        )
+        if broker is None:
+            return error(404, "Broker not found or does not belong to you.")
+
     try:
         tx_date = _parse_transaction_date(
             body.get("jalaliDate"),
@@ -231,6 +275,19 @@ def update_transaction(
     final_shares: Decimal
     invested_input: Optional[Decimal] = None
     leftover_cash = Decimal("0")
+    cash_account = get_or_create_cash_account(db, user.id)
+
+    # Undoing the edited row first returns its cash to the wallet: a buy releases the
+    # amount it consumed, a sell takes back the proceeds it added.
+    old_type = existing_tx.type
+    old_invested = Decimal(str(existing_tx.invested_amount_input_toman or 0))
+    old_proceeds = (
+        Decimal(str(existing_tx.shares)) * Decimal(str(existing_tx.price_toman))
+        if old_type == "sell"
+        else Decimal("0")
+    )
+    released_cash = old_invested if old_type == "buy" else -old_proceeds
+    available_cash = cash_account.balance_toman + released_cash
 
     if tx_type == "buy" and body.get("inputMode") == "amount" and amount_raw and Decimal(amount_raw) > 0:
         conversion = calculate_buy_from_amount(amount_raw, price_raw)
@@ -240,8 +297,29 @@ def update_transaction(
     else:
         raw_shares = shares_raw or str(existing_tx.shares)
         final_shares = Decimal(raw_shares).to_integral_value(rounding=ROUND_FLOOR)
-        invested_input = (
-            final_shares * Decimal(price_raw) if tx_type == "buy" else None
+        if tx_type == "buy":
+            # Legacy amount-based buys keep their recorded invested amount and leftover
+            # cash when the user only edits other fields.
+            unchanged = (
+                old_type == "buy"
+                and final_shares == existing_tx.shares
+                and Decimal(price_raw) == existing_tx.price_toman
+            )
+            if unchanged:
+                invested_input = existing_tx.invested_amount_input_toman
+                leftover_cash = existing_tx.leftover_cash_toman or Decimal("0")
+            else:
+                invested_input = final_shares * Decimal(price_raw)
+                leftover_cash = Decimal("0")
+        else:
+            invested_input = None
+
+    if tx_type == "buy" and invested_input is not None and available_cash < invested_input:
+        return error(
+            400,
+            f"موجودی نقد کافی نیست. موجودی: {dec_str(available_cash)} تومان، "
+            f"هزینه خرید: {dec_str(invested_input)} تومان. / Insufficient cash balance. "
+            f"Available: {dec_str(available_cash)} Toman, cost: {dec_str(invested_input)} Toman.",
         )
 
     all_symbol_txs = (
@@ -293,11 +371,23 @@ def update_transaction(
     existing_tx.type = tx_type
     existing_tx.price_toman = Decimal(price_raw)
     existing_tx.shares = final_shares
+    existing_tx.broker_id = broker.id if broker else None
     existing_tx.invested_amount_input_toman = invested_input
     existing_tx.leftover_cash_toman = leftover_cash
     existing_tx.date = tx_date
     existing_tx.note = note or None
     existing_tx.updated_at = datetime.now(timezone.utc)
+
+    # Re-apply the cash effect on top of the released amount computed above.
+    if tx_type == "buy" and invested_input is not None:
+        cash_account.balance_toman = available_cash - invested_input
+        cash_account.updated_at = datetime.now(timezone.utc)
+    elif tx_type == "sell":
+        cash_account.balance_toman = available_cash + final_shares * Decimal(price_raw)
+        cash_account.updated_at = datetime.now(timezone.utc)
+    else:
+        cash_account.balance_toman = available_cash
+        cash_account.updated_at = datetime.now(timezone.utc)
     db.commit()
 
     return {"ok": True, **get_user_portfolio_state(db, user.id)}
@@ -356,6 +446,15 @@ def delete_transaction(
         return error(400, str(exc))
 
     db.delete(existing_tx)
+    # Refund cash if deleting a buy or sell
+    cash_account = get_or_create_cash_account(db, user.id)
+    if existing_tx.type == "buy" and existing_tx.invested_amount_input_toman:
+        cash_account.balance_toman = cash_account.balance_toman + Decimal(str(existing_tx.invested_amount_input_toman))
+        cash_account.updated_at = datetime.now(timezone.utc)
+    elif existing_tx.type == "sell":
+        proceeds = Decimal(str(existing_tx.shares)) * Decimal(str(existing_tx.price_toman))
+        cash_account.balance_toman = cash_account.balance_toman - proceeds
+        cash_account.updated_at = datetime.now(timezone.utc)
     db.commit()
 
     return {"ok": True, **get_user_portfolio_state(db, user.id)}

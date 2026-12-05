@@ -67,6 +67,11 @@ class TransactionRecord:
     invested_amount_input_toman: Optional[Decimal] = None
     leftover_cash_toman: Decimal = Decimal("0")
     note: Optional[str] = None
+    # Optional per-transaction broker fee overrides. When set, these take precedence
+    # over the global FeeSettings passed to calculate_position.
+    buy_fee_pct: Optional[Decimal] = None
+    sell_fee_pct: Optional[Decimal] = None
+    sell_tax_pct: Optional[Decimal] = None
 
 
 @dataclass(frozen=True)
@@ -258,6 +263,12 @@ def calculate_position(
         tx_price = _dec(tx.price_toman)
         leftover = _dec(tx.leftover_cash_toman)
 
+        # Per-transaction broker fees fall back to the global FeeSettings.
+        tx_buy_fee_pct = _dec(tx.buy_fee_pct) if tx.buy_fee_pct is not None else fees.buy_fee_pct
+        tx_sell_fee_pct = _dec(tx.sell_fee_pct) if tx.sell_fee_pct is not None else fees.sell_fee_pct
+        tx_sell_tax_pct = _dec(tx.sell_tax_pct) if tx.sell_tax_pct is not None else fees.sell_tax_pct
+        tx_total_exit_rate = tx_sell_fee_pct + tx_sell_tax_pct
+
         if tx_shares <= ZERO:
             raise ValueError("Transaction share count must be positive.")
         if tx_price <= ZERO:
@@ -265,7 +276,7 @@ def calculate_position(
 
         if tx.type == "buy":
             raw_cost = tx_shares * tx_price
-            buy_fee = raw_cost * fees.buy_fee_pct
+            buy_fee = raw_cost * tx_buy_fee_pct
             cost_with_fee = raw_cost + buy_fee
 
             shares_held += tx_shares
@@ -307,7 +318,7 @@ def calculate_position(
             cost_sold_with_fee = tx_shares * avg_before_with_fee
 
             gross_proceeds = tx_shares * tx_price
-            exit_fee = gross_proceeds * fees.total_exit_rate
+            exit_fee = gross_proceeds * tx_total_exit_rate
             net_proceeds = gross_proceeds - exit_fee
 
             lot_realized_no_fee = gross_proceeds - cost_sold_no_fee
