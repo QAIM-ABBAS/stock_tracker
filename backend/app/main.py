@@ -18,7 +18,6 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .routers import auth, brokers, health, portfolio, reports, settings as settings_router, snapshots, symbols, transactions
 from .scheduler import start_scheduler, stop_scheduler
-from .services.seed import ensure_seeded
 
 logging.basicConfig(
     level=logging.INFO,
@@ -29,8 +28,6 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if settings.seed_on_startup:
-        ensure_seeded()
     start_scheduler()
     yield
     stop_scheduler()

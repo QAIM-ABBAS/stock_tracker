@@ -23,9 +23,9 @@ python -m alembic -c backend/alembic.ini upgrade head
 ## Configuration
 
 Copy `.env.example` to `.env` and set `DATABASE_URL` (psycopg v3 URL). Everything else
-has a working default, including the demo account seeding and the 13:00 Asia/Tehran
-snapshot schedule. `COOKIE_SECURE=1` marks the auth cookies `Secure`; set it whenever the
-API is reached over HTTPS.
+has a working default, including the 13:00 Asia/Tehran snapshot schedule.
+`COOKIE_SECURE=1` marks the auth cookies `Secure`; set it whenever the API is reached
+over HTTPS.
 
 ## Container
 
@@ -38,7 +38,7 @@ PostgreSQL and the frontend in the root `docker-compose.yml` — see `deploy/REA
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET/POST | `/api/auth` | `login`, `demo`, `register`, `logout`, `refresh`, `change_password` |
+| GET/POST | `/api/auth` | `login`, `register`, `logout`, `refresh`, `change_password` |
 | GET | `/api/portfolio` | `?refresh=true` re-fetches TSETMC quotes |
 | POST | `/api/portfolio` | `manual_price`, `save_target`, `save_note`, `cash_adjust`, `acceptance_scenario` |
 | POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
@@ -64,7 +64,7 @@ backend/app
 ├── models/          SQLAlchemy schema (authoritative)
 ├── providers/       TSETMC price provider + market-hours logic
 ├── routers/         one module per API surface
-├── services/        calculator, portfolio state, seeding, reports
+├── services/        calculator, portfolio state, reports
 └── utils/           number formatting, Jalali calendar
 ```
 

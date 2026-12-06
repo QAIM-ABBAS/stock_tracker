@@ -30,8 +30,7 @@ npm run dev                                  # http://localhost:5173
 The dev server proxies `/api/**` to `127.0.0.1:8000`, so the browser sees one origin
 and the httpOnly JWT cookies behave exactly as they will behind nginx in production.
 
-Demo account: `demo@bazar.ir` / `Demo1234!` (seeded automatically on first request;
-the UI also falls back to it when no one is signed in).
+
 
 ## Tests
 
@@ -57,7 +56,7 @@ and the edge config is [`deploy/nginx/portfolio.conf`](deploy/nginx/portfolio.co
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET/POST | `/api/auth` | session state, login, demo, register, logout, refresh, change password |
+| GET/POST | `/api/auth` | session state, login, register, logout, refresh, change password |
 | GET/POST | `/api/portfolio` | portfolio state; manual price, target, note, acceptance scenario |
 | POST/PUT/DELETE | `/api/transactions` | transaction log with share-count validation |
 | GET | `/api/symbols` | symbol search (local + TSETMC fallback) |

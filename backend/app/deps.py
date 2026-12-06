@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .models import User
 from .security import resolve_current_user
-from .services.seed import ensure_seeded
 
 
 def error(status_code: int, message: str) -> JSONResponse:
@@ -27,7 +26,6 @@ def get_current_user(
     request: Request,
     db: Session = Depends(get_db),
 ) -> Optional[User]:
-    ensure_seeded()
     return resolve_current_user(db, request)
 
 

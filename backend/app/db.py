@@ -35,7 +35,7 @@ def get_db() -> Iterator[Session]:
 
 @contextmanager
 def session_scope() -> Iterator[Session]:
-    """Standalone session for background jobs and seeding."""
+    """Standalone session for background jobs."""
     db = SessionLocal()
     try:
         yield db

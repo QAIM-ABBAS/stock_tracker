@@ -103,8 +103,7 @@ These figures are asserted end-to-end in `backend/tests/test_api.py` (API) and
 ## 3. Configuration
 
 Configuration now lives with the backend (see `.env.example` in the repository root):
-`DATABASE_URL`, `JWT_SECRET`, `ANTHROPIC_API_KEY`, `CORS_ORIGINS`, snapshot schedule and
-seed flags.
+`DATABASE_URL`, `JWT_SECRET`, `ANTHROPIC_API_KEY`, `CORS_ORIGINS`, snapshot schedule.
 
 The frontend only needs one optional variable when the API is not on
 `http://127.0.0.1:8000` during `npm run dev` / `npm run preview`:
@@ -140,9 +139,6 @@ Other scripts:
 | `npm run lint` | ESLint (flat config, typescript-eslint + react-hooks) |
 | `python -m pytest backend/tests -q` | Full backend suite (SQLite, no server needed) |
 
-Demo account credentials (auto-seeded by the backend):
-- **Email**: `demo@bazar.ir` (or username `demo`)
-- **Password**: `Demo1234!`
 
 ---
 

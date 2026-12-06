@@ -63,10 +63,6 @@ Notes:
 - Compose builds `DATABASE_URL` itself (`...@postgres:5432/...`) and overrides the
   local-development value in `.env`. Leave the template value alone — it is what
   `pytest` and a bare-metal uvicorn run use.
-- `SEED_ON_STARTUP=1` creates the 15 symbols and the demo account
-  (`demo@bazar.ir` / `Demo1234!`) on first boot. The seed is idempotent. If you do not
-  want a publicly known login, set it to `0` *before* the first start (on an existing
-  database it changes nothing), or lock the site down with a proxy-level allowlist.
 - `CORS_ORIGINS` only matters for the Vite dev/preview servers; a same-origin
   deployment sends no cross-origin requests. Leave it as is.
 
@@ -77,7 +73,7 @@ docker compose up -d --build
 docker compose ps          # wait for backend (healthy) and frontend (healthy)
 ```
 
-First start does, in order: Postgres init → `alembic upgrade head` → seed → uvicorn.
+First start does, in order: Postgres init → `alembic upgrade head` → uvicorn.
 Watch it with:
 
 ```bash
@@ -233,7 +229,4 @@ give the backend at least 512 MB (bcrypt + report generation).
 - `COOKIE_SECURE=1` with HTTPS; the API is never exposed on a public port.
 - Only 80/443 are reachable from the internet (`sudo ufw allow 'Nginx Full'` if you use
   ufw; do not open 8080).
-- The demo credential is publicly known by design. For a private deployment, either
-  keep `SEED_ON_STARTUP=0` on a fresh database, change the demo password after the
-  first login, or put the site behind an allowlist / basic auth.
 - Backups from §7 are copied off the host.

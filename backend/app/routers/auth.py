@@ -23,7 +23,6 @@ from ..security import (
     verify_jwt_token,
     verify_password,
 )
-from ..services.seed import DEMO_EMAIL, ensure_seeded
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -79,7 +78,6 @@ def auth_action(
     body: Optional[dict[str, Any]] = Body(default=None),
     db: Session = Depends(get_db),
 ):
-    ensure_seeded()
     body = body or {}
 
     if not check_auth_rate_limit(client_key(request)):
@@ -93,14 +91,6 @@ def auth_action(
     if action == "logout":
         clear_auth_cookies(response)
         return {"ok": True, "authenticated": False}
-
-    if action == "demo":
-        demo_user = db.execute(select(User).where(User.email == DEMO_EMAIL)).scalars().first()
-        if demo_user is None:
-            return error(404, "Demo account not found")
-
-        tokens = _issue_session(response, demo_user)
-        return {"ok": True, **tokens, "user": _user_payload(demo_user)}
 
     if action == "register":
         email = str(body.get("email") or "").strip().lower()

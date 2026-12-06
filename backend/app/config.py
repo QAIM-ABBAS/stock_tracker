@@ -51,7 +51,6 @@ class Settings:
     snapshot_hour: int = int(os.environ.get("SNAPSHOT_HOUR", "13"))
     snapshot_minute: int = int(os.environ.get("SNAPSHOT_MINUTE", "0"))
     enable_scheduler: bool = _flag_env("ENABLE_SCHEDULER")
-    seed_on_startup: bool = _flag_env("SEED_ON_STARTUP")
 
     # Off by default so plain-http development keeps working; turn it on in
     # production, where the host nginx terminates TLS.

@@ -238,7 +238,7 @@ def get_or_create_default_broker(db: Session, user_id: int) -> Broker:
 
 
 def resolve_current_user(db: Session, request: Request) -> Optional[User]:
-    """Bearer header -> access cookie -> refresh cookie -> logged-out -> demo user."""
+    """Bearer header -> access cookie -> refresh cookie -> logged-out -> None."""
     auth_header = request.headers.get("authorization") or ""
     if auth_header.lower().startswith("bearer "):
         verified = verify_jwt_token(auth_header[7:].strip())
@@ -266,5 +266,4 @@ def resolve_current_user(db: Session, request: Request) -> Optional[User]:
     if request.cookies.get(settings.logged_out_cookie) == "1":
         return None
 
-    # Default to the seeded demo account for the instant first-load experience.
-    return db.execute(select(User).where(User.email == "demo@bazar.ir")).scalars().first()
+    return None

@@ -18,7 +18,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 # Configure the app before it is imported for the first time.
-os.environ["SEED_ON_STARTUP"] = "0"
 os.environ["ENABLE_SCHEDULER"] = "0"
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 
@@ -28,12 +27,11 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from backend.app.models.models import Base  # noqa: E402
-from backend.app.services import seed as seed_module  # noqa: E402
 
 
 @pytest.fixture()
 def client(monkeypatch):
-    """A fresh seeded database plus an authenticated-less API client per test."""
+    """A fresh empty database plus an API client per test (no seed data)."""
     engine = create_engine(
         "sqlite+pysqlite://",
         connect_args={"check_same_thread": False},
@@ -42,25 +40,6 @@ def client(monkeypatch):
     )
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
-
-    @contextmanager
-    def test_session_scope():
-        db = Session()
-        try:
-            yield db
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise
-        finally:
-            db.close()
-
-    # Route the seed module's standalone sessions at the test database.
-    monkeypatch.setattr(seed_module, "session_scope", test_session_scope)
-    seed_module.reset_seed_state()
-
-    with Session() as db:
-        seed_module.run_seed(db)
 
     from backend.app.db import get_db
     from backend.app.main import app

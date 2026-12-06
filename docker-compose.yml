@@ -49,7 +49,7 @@ services:
       - "8000"
     stop_grace_period: 15s
     # Overrides the image healthcheck with a longer start period: first boot runs
-    # migrations and the seed before the API answers.
+    # migrations before the API answers.
     healthcheck:
       test:
         [

@@ -1,7 +1,7 @@
 """add cash_accounts table
 
 Revision ID: 0003_add_cash_accounts
-Revises: 0002_fix_ins_codes
+Revises: 0001_initial
 Create Date: 2026-12-05 00:00:00
 """
 
@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "0003_add_cash_accounts"
-down_revision = "0002_fix_ins_codes"
+down_revision = "0001_initial"
 branch_labels = None
 depends_on = None
 

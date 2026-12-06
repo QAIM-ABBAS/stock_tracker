@@ -12,7 +12,6 @@ from ..db import get_db
 from ..deps import require_user
 from ..models import Symbol, User
 from ..providers.price_provider import default_price_provider
-from ..services.seed import ensure_seeded
 from ..utils.format import dec_str
 
 router = APIRouter(prefix="/api/symbols", tags=["symbols"])
@@ -46,7 +45,6 @@ def search_symbols(
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
-    ensure_seeded()
     query = (q or "").strip().lower()
 
     all_symbols = db.execute(select(Symbol)).scalars().all()
