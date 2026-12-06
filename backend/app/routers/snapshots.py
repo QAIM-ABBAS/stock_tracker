@@ -18,6 +18,15 @@ from ..services.portfolio_service import (
 router = APIRouter(prefix="/api/snapshots", tags=["snapshots"])
 
 
+def _user_payload(user: User) -> dict[str, Any]:
+    return {
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "fullName": user.full_name,
+    }
+
+
 @router.post("")
 def create_snapshot(
     request: Request,
@@ -32,4 +41,4 @@ def create_snapshot(
     snapshot_result = record_daily_snapshot_for_user(db, user.id, snapshot_date)
     state = get_user_portfolio_state(db, user.id)
 
-    return {"ok": True, "snapshotResult": snapshot_result, **state}
+    return {"ok": True, "user": _user_payload(user), "snapshotResult": snapshot_result, **state}

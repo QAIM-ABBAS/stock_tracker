@@ -11,11 +11,34 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import error, require_user
-from ..models import Broker
+from ..models import Broker, User
 from ..security import get_or_create_user_settings
+from ..services.portfolio_service import get_user_portfolio_state
 from ..utils.format import dec_str, normalize_numeric_input
 
 router = APIRouter(prefix="/api/brokers", tags=["brokers"])
+
+
+def _user_payload(user: User) -> dict[str, Any]:
+    return {
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "fullName": user.full_name,
+    }
+
+
+def _broker_list_payload(db: Session, user_id: int) -> list[dict[str, Any]]:
+    brokers = (
+        db.execute(
+            select(Broker)
+            .where(Broker.user_id == user_id)
+            .order_by(Broker.is_default.desc(), Broker.name.asc())
+        )
+        .scalars()
+        .all()
+    )
+    return [_broker_payload(b) for b in brokers]
 
 
 def _broker_payload(b: Broker) -> dict[str, Any]:
@@ -99,7 +122,13 @@ def create_broker(
     db.add(broker)
     db.commit()
     db.refresh(broker)
-    return {"ok": True, "broker": _broker_payload(broker)}
+    return {
+        "ok": True,
+        "user": _user_payload(user),
+        "broker": _broker_payload(broker),
+        "brokers": _broker_list_payload(db, user.id),
+        **get_user_portfolio_state(db, user.id),
+    }
 
 
 @router.put("/{broker_id}")
@@ -166,7 +195,13 @@ def update_broker(
     db.add(broker)
     db.commit()
     db.refresh(broker)
-    return {"ok": True, "broker": _broker_payload(broker)}
+    return {
+        "ok": True,
+        "user": _user_payload(user),
+        "broker": _broker_payload(broker),
+        "brokers": _broker_list_payload(db, user.id),
+        **get_user_portfolio_state(db, user.id),
+    }
 
 
 @router.delete("/{broker_id}")
@@ -190,4 +225,9 @@ def delete_broker(
 
     db.delete(broker)
     db.commit()
-    return {"ok": True}
+    return {
+        "ok": True,
+        "user": _user_payload(user),
+        "brokers": _broker_list_payload(db, user.id),
+        **get_user_portfolio_state(db, user.id),
+    }

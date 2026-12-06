@@ -53,6 +53,15 @@ def _record(tx: Transaction) -> TransactionRecord:
     )
 
 
+def _user_payload(user: User) -> dict[str, Any]:
+    return {
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "fullName": user.full_name,
+    }
+
+
 @router.post("")
 def create_transaction(
     request: Request,
@@ -209,6 +218,7 @@ def create_transaction(
     state = get_user_portfolio_state(db, user.id)
     return {
         "ok": True,
+        "user": _user_payload(user),
         "leftoverCashToman": _fixed0(leftover_cash),
         "computedShares": _fixed0(final_shares),
         **state,
@@ -390,7 +400,11 @@ def update_transaction(
         cash_account.updated_at = datetime.now(timezone.utc)
     db.commit()
 
-    return {"ok": True, **get_user_portfolio_state(db, user.id)}
+    return {
+        "ok": True,
+        "user": _user_payload(user),
+        **get_user_portfolio_state(db, user.id),
+    }
 
 
 @router.delete("")
@@ -457,4 +471,8 @@ def delete_transaction(
         cash_account.updated_at = datetime.now(timezone.utc)
     db.commit()
 
-    return {"ok": True, **get_user_portfolio_state(db, user.id)}
+    return {
+        "ok": True,
+        "user": _user_payload(user),
+        **get_user_portfolio_state(db, user.id),
+    }

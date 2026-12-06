@@ -81,7 +81,11 @@ def portfolio_action(
             cash.balance_toman = cash.balance_toman + amount
         cash.updated_at = datetime.now(timezone.utc)
         db.commit()
-        return {"ok": True, **get_user_portfolio_state(db, user.id)}
+        return {
+            "ok": True,
+            "user": _user_payload(user),
+            **get_user_portfolio_state(db, user.id),
+        }
 
     if action == "manual_price":
         symbol_id = int(body.get("symbolId") or 0)
@@ -124,7 +128,11 @@ def portfolio_action(
             )
 
         db.commit()
-        return {"ok": True, **get_user_portfolio_state(db, user.id)}
+        return {
+            "ok": True,
+            "user": _user_payload(user),
+            **get_user_portfolio_state(db, user.id),
+        }
 
     if action == "save_target":
         symbol_id = int(body.get("symbolId") or 0)
@@ -173,7 +181,11 @@ def portfolio_action(
             db.add(Target(user_id=user.id, symbol_id=symbol_id, **values))
 
         db.commit()
-        return {"ok": True, **get_user_portfolio_state(db, user.id)}
+        return {
+            "ok": True,
+            "user": _user_payload(user),
+            **get_user_portfolio_state(db, user.id),
+        }
 
     if action == "save_note":
         symbol_id = int(body.get("symbolId") or 0)
@@ -198,7 +210,11 @@ def portfolio_action(
             db.add(StockNote(user_id=user.id, symbol_id=symbol_id, note=note))
 
         db.commit()
-        return {"ok": True, **get_user_portfolio_state(db, user.id)}
+        return {
+            "ok": True,
+            "user": _user_payload(user),
+            **get_user_portfolio_state(db, user.id),
+        }
 
     if action == "acceptance_scenario":
         # Mandatory acceptance test on فباهنر (steps 1-3).
@@ -291,6 +307,11 @@ def portfolio_action(
         fabahonar.close_price_toman = Decimal("1468")
         db.commit()
 
-        return {"ok": True, "step": step, **get_user_portfolio_state(db, user.id)}
+        return {
+            "ok": True,
+            "step": step,
+            "user": _user_payload(user),
+            **get_user_portfolio_state(db, user.id),
+        }
 
     return error(400, "Unknown action")

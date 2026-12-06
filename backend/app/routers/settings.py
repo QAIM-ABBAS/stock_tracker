@@ -19,6 +19,15 @@ from ..utils.format import normalize_numeric_input
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
+def _user_payload(user: User) -> dict[str, Any]:
+    return {
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "fullName": user.full_name,
+    }
+
+
 def _numeric_percent(raw: Any) -> Optional[str]:
     value = normalize_numeric_input(str(raw))
     if value == "":
@@ -77,4 +86,4 @@ def update_settings(
     except Exception as exc:  # noqa: BLE001
         return error(500, f"Failed to update settings: {exc}")
 
-    return {"ok": True, **state}
+    return {"ok": True, "user": _user_payload(user), **state}
