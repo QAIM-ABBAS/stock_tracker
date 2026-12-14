@@ -3,7 +3,6 @@
 from .models import (
     Base,
     Broker,
-    Snapshot,
     Symbol,
     SymbolDailyPrice,
     Transaction,
@@ -14,7 +13,6 @@ from .models import (
 __all__ = [
     "Base",
     "Broker",
-    "Snapshot",
     "Symbol",
     "SymbolDailyPrice",
     "Transaction",

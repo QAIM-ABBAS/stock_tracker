@@ -64,7 +64,6 @@ def auth_state(
             "marketDays": settings_row.market_days,
             "marketOpenTime": settings_row.market_open_time,
             "marketCloseTime": settings_row.market_close_time,
-            "snapshotTime": settings_row.snapshot_time,
         },
     }
 

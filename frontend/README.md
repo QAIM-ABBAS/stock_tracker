@@ -1,8 +1,8 @@
 # پرتفوی‌بان بورس | Portfolio Tracker (TSETMC / Iranian Stock Exchange)
 
-A Persian-first (`fa` RTL default + `en` LTR toggle) web application for tracking Iranian stock (TSETMC / Bourse) transactions, weighted-average positions, realized & unrealized profit/loss in **Toman**, and daily portfolio snapshots with interactive Recharts visualizations.
+A Persian-first (`fa` RTL default + `en` LTR toggle) web application for tracking Iranian stock (TSETMC / Bourse) transactions, weighted-average positions, realized & unrealized profit/loss in **Toman** with interactive Recharts visualizations.
 
-The UI is a **Vite + React 19 + TypeScript + Tailwind CSS v4** single-page app. All business logic — database, authentication, Decimal math, TSETMC quotes and snapshots — lives in the **FastAPI backend** (`backend/`).
+The UI is a **Vite + React 19 + TypeScript + Tailwind CSS v4** single-page app. All business logic — database, authentication, Decimal math, TSETMC quotes — lives in the **FastAPI backend** (`backend/`).
 
 ---
 
@@ -103,7 +103,7 @@ These figures are asserted end-to-end in `backend/tests/test_api.py` (API) and
 ## 3. Configuration
 
 Configuration now lives with the backend (see `.env.example` in the repository root):
-`DATABASE_URL`, `JWT_SECRET`, `ANTHROPIC_API_KEY`, `CORS_ORIGINS`, snapshot schedule.
+`DATABASE_URL`, `JWT_SECRET`, `ANTHROPIC_API_KEY`, `CORS_ORIGINS`.
 
 The frontend only needs one optional variable when the API is not on
 `http://127.0.0.1:8000` during `npm run dev` / `npm run preview`:

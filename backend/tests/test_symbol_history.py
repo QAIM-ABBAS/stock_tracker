@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from backend.app.models import Broker, Snapshot, Symbol, SymbolDailyPrice, Transaction, User
+from backend.app.models import Broker, Symbol, SymbolDailyPrice, Transaction, User
 from backend.app.providers.price_provider import (
     DailyPricePoint,
     TsetmcPriceProvider,
@@ -158,42 +158,6 @@ def test_history_fetches_and_caches_on_cold_start(client, monkeypatch) -> None:
         assert len(cached) == 20
     finally:
         session.close()
-
-
-def test_history_falls_back_to_snapshots(client, monkeypatch) -> None:
-    user_id = _register(client)
-    symbol_id = _add_symbol(client.session_factory)
-    _stub_provider(monkeypatch)  # provider down / no rows
-
-    session = client.session_factory()
-    try:
-        for days_ago, price in ((5, "1100"), (0, "1250")):
-            session.add(
-                Snapshot(
-                    user_id=user_id,
-                    symbol_id=symbol_id,
-                    snapshot_date=(_today() - timedelta(days=days_ago)).isoformat(),
-                    shares=Decimal("100"),
-                    avg_cost_toman=Decimal("1000"),
-                    total_cost_toman=Decimal("100000"),
-                    price_toman=Decimal(price),
-                    current_value_toman=Decimal(price) * Decimal("100"),
-                    unrealized_pl_toman=Decimal("0"),
-                    unrealized_pl_pct=Decimal("0"),
-                )
-            )
-        session.commit()
-    finally:
-        session.close()
-
-    res = client.get(f"/api/symbols/{symbol_id}/history", params={"range": "1m"})
-    assert res.status_code == 200, res.json()
-
-    body = res.json()
-    assert body["source"] == "snapshot_fallback"
-    assert [point["priceToman"] for point in body["points"]] == [1100.0, 1250.0]
-    assert body["summary"]["changeToman"] == 150.0
-    assert round(body["summary"]["changePct"], 2) == 13.64
 
 
 def test_history_marks_the_users_buys_and_sells(client, monkeypatch) -> None:

@@ -159,11 +159,7 @@ export function StockGrowthChart({
             {t.chartGrowthTitle} — <span className="text-emerald-400">{ticker}</span>
           </h3>
           <p className="text-[10px] opacity-60 mt-1">
-            {data?.source === "snapshot_fallback"
-              ? t.chartSourceSnapshots
-              : points.length > 0
-              ? t.chartSourceTsetmc
-              : ""}
+            {points.length > 0 ? t.chartSourceTsetmc : ""}
           </p>
         </div>
 

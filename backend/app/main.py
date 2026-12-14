@@ -16,8 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import settings
-from .routers import auth, brokers, health, portfolio, settings as settings_router, snapshots, symbols, transactions
-from .scheduler import start_scheduler, stop_scheduler
+from .routers import auth, brokers, health, portfolio, settings as settings_router, symbols, transactions
 from .services.symbols_service import seed_symbols_on_startup
 
 logging.basicConfig(
@@ -30,16 +29,14 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     seed_symbols_on_startup()
-    start_scheduler()
     yield
-    stop_scheduler()
 
 
 app = FastAPI(
     title="Bourse Portfolio Tracker API",
     description=(
         "TSETMC / Iranian Stock Exchange portfolio tracker: weighted-average positions, "
-        "realized & unrealized P/L in Toman, daily snapshots and structured reports."
+        "realized & unrealized P/L in Toman and structured reports."
     ),
     version="1.0.0",
     lifespan=lifespan,
@@ -72,7 +69,6 @@ for router in (
     transactions.router,
     symbols.router,
     settings_router.router,
-    snapshots.router,
     health.router,
 ):
     app.include_router(router)

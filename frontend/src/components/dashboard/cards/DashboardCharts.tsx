@@ -1,5 +1,4 @@
 import {
-  PortfolioTimelineChart,
   StockPlBarChart,
   PortfolioAllocationDonut,
   StockPriceHistoryChart,
@@ -18,7 +17,7 @@ interface DashboardChartsProps {
   onSelectSymbol: (symbolId: string) => void;
 }
 
-/** The 2x2 chart grid: timeline, P/L per stock, allocation donut, price history. */
+/** The 2x2 chart grid: P/L per stock, allocation donut, price history. */
 export function DashboardCharts({
   lang,
   theme,
@@ -32,23 +31,13 @@ export function DashboardCharts({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* Chart 1: Portfolio Value Over Time vs Invested Capital */}
-      <DashboardCard theme={theme} className="p-5">
-        <h3 className="text-sm font-bold mb-4">{t.chartTimelineTitle}</h3>
-        <PortfolioTimelineChart
-          data={charts.portfolioTimeline}
-          lang={lang}
-          theme={theme}
-        />
-      </DashboardCard>
-
-      {/* Chart 2: P/L Per Stock Bar Chart */}
+      {/* Chart 1: P/L Per Stock Bar Chart */}
       <DashboardCard theme={theme} className="p-5">
         <h3 className="text-sm font-bold mb-4">{t.chartPlBarTitle}</h3>
         <StockPlBarChart data={charts.plByStock} lang={lang} theme={theme} />
       </DashboardCard>
 
-      {/* Chart 3: Portfolio Allocation Donut */}
+      {/* Chart 2: Portfolio Allocation Donut */}
       <DashboardCard theme={theme} className="p-5">
         <h3 className="text-sm font-bold mb-4">{t.chartAllocationTitle}</h3>
         <PortfolioAllocationDonut
@@ -58,7 +47,7 @@ export function DashboardCharts({
         />
       </DashboardCard>
 
-      {/* Chart 4: Price History per Stock with User's Buy/Sell Points Marked */}
+      {/* Chart 3: Price History per Stock with User's Buy/Sell Points Marked */}
       <DashboardCard theme={theme} className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3 className="text-sm font-bold">{t.chartStockHistoryTitle}</h3>

@@ -1,6 +1,6 @@
 """API routers package."""
 
-from . import auth, brokers, health, portfolio, settings, snapshots, symbols, transactions
+from . import auth, brokers, health, portfolio, settings, symbols, transactions
 
 __all__ = [
     "auth",
@@ -8,7 +8,6 @@ __all__ = [
     "health",
     "portfolio",
     "settings",
-    "snapshots",
     "symbols",
     "transactions",
 ]

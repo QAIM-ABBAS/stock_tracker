@@ -23,7 +23,7 @@ python -m alembic -c backend/alembic.ini upgrade head
 ## Configuration
 
 Copy `.env.example` to `.env` and set `DATABASE_URL` (psycopg v3 URL). Everything else
-has a working default, including the 13:00 Asia/Tehran snapshot schedule.
+has a working default.
 `COOKIE_SECURE=1` marks the auth cookies `Secure`; set it whenever the API is reached
 over HTTPS.
 
@@ -43,9 +43,8 @@ PostgreSQL and the frontend in the root `docker-compose.yml` — see `deploy/REA
 | POST | `/api/portfolio` | `cash_adjust`, `acceptance_scenario` |
 | POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
 | GET | `/api/symbols` | `?q=` search over ticker/name columns (min 2 chars, `LIMIT 20`, local with TSETMC fallback) |
-| GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock chart; cached in `symbol_daily_prices` per trading day, falls back to snapshots |
-| PUT | `/api/settings` | fees, tax, language, theme, market hours, snapshot time |
-| POST | `/api/snapshots` | idempotent daily snapshot (same date = upsert) |
+| GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock chart; cached in `symbol_daily_prices` per trading day |
+| PUT | `/api/settings` | fees, tax, language, theme, market hours |
 | GET | `/api/health` | `{"ok": true}` |
 
 Auth is JWT in httpOnly cookies (`pt_access_token`, `pt_refresh_token`,
@@ -60,7 +59,6 @@ backend/app
 ├── db.py            engine / session wiring
 ├── deps.py          request dependencies + error helper
 ├── security.py      bcrypt, JWT, cookies, rate limiting
-├── scheduler.py     daily snapshot job (APScheduler)
 ├── models/          SQLAlchemy schema (authoritative)
 ├── providers/       TSETMC price provider + market-hours logic
 ├── routers/         one module per API surface
@@ -100,5 +98,5 @@ The suite runs the whole API against SQLite, so no database server is required. 
 covers the mandatory فباهنر acceptance scenario (10,000,000 Toman → 6,653 shares at
 1,503 Toman, 9,999,459 Toman cost, 9,766,604 Toman value, −232,855 Toman unrealized
 P/L), the multi-step add/sell
-scenario, transaction validation, settings, snapshots, symbols and the Jalali
+scenario, transaction validation, settings, symbols and the Jalali
 helpers.

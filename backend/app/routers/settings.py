@@ -48,8 +48,6 @@ def update_settings(
         current.market_open_time = str(body["marketOpenTime"])
     if body.get("marketCloseTime") is not None:
         current.market_close_time = str(body["marketCloseTime"])
-    if body.get("snapshotTime") is not None:
-        current.snapshot_time = str(body["snapshotTime"])
 
     current.updated_at = datetime.now(timezone.utc)
     db.commit()

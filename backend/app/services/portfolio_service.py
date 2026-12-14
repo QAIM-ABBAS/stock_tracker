@@ -1,4 +1,4 @@
-"""User-scoped portfolio service and idempotent daily snapshot job.
+"""User-scoped portfolio service.
 
 Port of ``frontend/src/lib/portfolio-service.ts``. Response payloads keep the exact
 shape the existing React UI consumes (camelCase keys, money rendered as strings).
@@ -11,10 +11,10 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import and_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Broker, Snapshot, Symbol, Transaction
+from ..models import Broker, Symbol, Transaction
 from ..providers.price_provider import MarketScheduleConfig, default_price_provider, get_tehran_market_status
 from ..security import get_or_create_user_settings
 from ..utils.format import dec_str, to_fixed
@@ -174,15 +174,6 @@ def get_user_portfolio_state(
         .scalars()
         .all()
     )
-    user_snapshots = (
-        db.execute(
-            select(Snapshot)
-            .where(Snapshot.user_id == user_id)
-            .order_by(Snapshot.snapshot_date.asc())
-        )
-        .scalars()
-        .all()
-    )
 
     schedule = MarketScheduleConfig(
         market_days=settings_row.market_days,
@@ -240,22 +231,8 @@ def get_user_portfolio_state(
         )
         raw_positions.append(calc)
 
-        # ---- per-stock price history from snapshots + transaction markers
+        # ---- per-stock price history from the transaction log
         history: dict[str, dict[str, Any]] = {}
-        for snap in user_snapshots:
-            if snap.symbol_id != symbol_id:
-                continue
-            history[snap.snapshot_date] = {
-                "date": snap.snapshot_date,
-                "jalaliDateFa": format_jalali_date(snap.snapshot_date, "fa"),
-                "jalaliDateEn": format_jalali_date(snap.snapshot_date, "en"),
-                "priceToman": float(snap.price_toman),
-                "buyMarkerPrice": None,
-                "buyShares": None,
-                "sellMarkerPrice": None,
-                "sellShares": None,
-                "source": "snapshot",
-            }
 
         for tx in symbol_txs:
             date_str = _iso_date(tx.date)
@@ -347,35 +324,7 @@ def get_user_portfolio_state(
     portfolio_calc: PortfolioResult = calculate_portfolio(raw_positions)
     active_totals = portfolio_calc.with_fees
 
-    # ---- chart 1: portfolio value over time vs invested capital
-    by_date: dict[str, dict[str, Decimal]] = {}
-    for snap in user_snapshots:
-        bucket = by_date.setdefault(
-            snap.snapshot_date, {"invested": ZERO, "value": ZERO}
-        )
-        bucket["invested"] += snap.total_cost_toman
-        bucket["value"] += snap.current_value_toman
-
-    today_str = _today_iso()
-    if raw_positions:
-        by_date[today_str] = {
-            "invested": active_totals.total_cost_toman,
-            "value": active_totals.current_value_toman,
-        }
-
-    portfolio_timeline = [
-        {
-            "date": date_str,
-            "jalaliDateFa": format_jalali_date(date_str, "fa"),
-            "jalaliDateEn": format_jalali_date(date_str, "en"),
-            "investedToman": float(to_fixed(values["invested"], 0)),
-            "portfolioValueToman": float(to_fixed(values["value"], 0)),
-            "netPlToman": float(to_fixed(values["value"] - values["invested"], 0)),
-        }
-        for date_str, values in sorted(by_date.items())
-    ]
-
-    # ---- chart 2: P/L per stock
+    # ---- chart 1: P/L per stock
     pl_by_stock = []
     for pos in enriched_positions:
         metrics = pos["withFees"]
@@ -392,7 +341,7 @@ def get_user_portfolio_state(
             }
         )
 
-    # ---- chart 3: allocation donut
+    # ---- chart 2: allocation donut
     total_for_allocation = (
         active_totals.current_value_toman
         if active_totals.current_value_toman > ZERO
@@ -480,7 +429,6 @@ def get_user_portfolio_state(
             "marketDays": settings_row.market_days,
             "marketOpenTime": settings_row.market_open_time,
             "marketCloseTime": settings_row.market_close_time,
-            "snapshotTime": settings_row.snapshot_time,
         },
         "summary": {
             "withFees": _summary_metrics_payload(portfolio_calc.with_fees),
@@ -501,7 +449,6 @@ def get_user_portfolio_state(
             for b in user_brokers
         ],
         "charts": {
-            "portfolioTimeline": portfolio_timeline,
             "plByStock": pl_by_stock,
             "allocation": allocation,
         },
@@ -524,67 +471,3 @@ def get_user_portfolio_state(
         "lastUpdatedAt": _iso(datetime.now(UTC)),
     }
 
-
-def record_daily_snapshot_for_user(
-    db: Session,
-    user_id: str,
-    snapshot_date_str: Optional[str] = None,
-) -> dict[str, Any]:
-    """Idempotent daily snapshot job: one row per (userId, symbolId, snapshotDate)."""
-    date_str = snapshot_date_str or _today_iso()
-    state = get_user_portfolio_state(db, user_id, {"refreshPrices": False})
-
-    recorded = 0
-    for pos in state["positions"]:
-        if float(pos["sharesHeld"]) <= 0:
-            continue
-
-        existing = (
-            db.execute(
-                select(Snapshot)
-                .where(
-                    and_(
-                        Snapshot.user_id == user_id,
-                        Snapshot.symbol_id == pos["symbolId"],
-                        Snapshot.snapshot_date == date_str,
-                    )
-                )
-                .limit(1)
-            )
-            .scalars()
-            .first()
-        )
-
-        values = {
-            "shares": Decimal(pos["sharesHeld"]),
-            "avg_cost_toman": Decimal(pos["withFees"]["avgCostToman"]),
-            "total_cost_toman": Decimal(pos["withFees"]["totalCostToman"]),
-            "price_toman": Decimal(pos["currentPriceToman"]),
-            "current_value_toman": Decimal(pos["withFees"]["currentValueToman"]),
-            "unrealized_pl_toman": Decimal(pos["withFees"]["unrealizedPlToman"]),
-            "unrealized_pl_pct": Decimal(pos["withFees"]["unrealizedPlPct"]),
-            "realized_pl_toman": Decimal(pos["withFees"]["realizedPlToman"]),
-        }
-
-        if existing is not None:
-            for key, value in values.items():
-                setattr(existing, key, value)
-        else:
-            db.add(
-                Snapshot(
-                    user_id=user_id,
-                    symbol_id=pos["symbolId"],
-                    snapshot_date=date_str,
-                    **values,
-                )
-            )
-        recorded += 1
-
-    db.commit()
-
-    return {
-        "snapshotDate": date_str,
-        "jalaliDateFa": format_jalali_date(date_str, "fa"),
-        "jalaliDateEn": format_jalali_date(date_str, "en"),
-        "positionsSnapshotted": recorded,
-    }

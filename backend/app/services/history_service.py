@@ -5,9 +5,8 @@ so a chart opens instantly on repeat visits and keeps working while TSETMC is
 unreachable. The cache is filled on demand — only symbols the user actually
 opens cost a round-trip, never the whole 5,000-instrument catalog.
 
-If no daily close is known yet (cold cache + provider down), the series falls
-back to the user's own snapshots and transaction log so the chart is never
-blank while the app is still collecting history.
+The user's own buys and sells are overlaid as markers so the chart shows entry
+and exit points against the daily close line.
 """
 
 from __future__ import annotations
@@ -23,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import Snapshot, Symbol, SymbolDailyPrice, Transaction
+from ..models import Symbol, SymbolDailyPrice, Transaction
 from ..providers.price_provider import default_price_provider
 from ..utils.jalali import TEHRAN, format_jalali_date
 
@@ -165,22 +164,6 @@ def _refresh_cache(db: Session, symbol: Symbol, trading_days: int) -> bool:
     return True
 
 
-def _snapshot_points(
-    db: Session, user_id: str, symbol_id: str, start_iso: str
-) -> list[dict[str, Any]]:
-    """Fallback series built from the app's own daily snapshots."""
-    stmt = (
-        select(Snapshot)
-        .where(Snapshot.user_id == user_id, Snapshot.symbol_id == symbol_id)
-        .order_by(Snapshot.snapshot_date.asc())
-    )
-    return [
-        _point(snap.snapshot_date, snap.price_toman, "snapshot")
-        for snap in db.execute(stmt).scalars().all()
-        if snap.snapshot_date >= start_iso
-    ]
-
-
 def _attach_markers(
     db: Session, user_id: str, symbol_id: str, start_iso: str, points: dict[str, dict]
 ) -> None:
@@ -264,13 +247,6 @@ def build_symbol_history(
         for row in cached
         if row.price_date >= start_iso
     }
-
-    if not points:
-        source = "snapshot_fallback"
-        points = {
-            point["date"]: point
-            for point in _snapshot_points(db, user_id, symbol.id, start_iso)
-        }
 
     # End the line at the price the header shows, unless today's close already
     # came from TSETMC. Done before the markers so a buy/sell today lands on it.

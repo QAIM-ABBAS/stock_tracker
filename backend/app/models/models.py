@@ -84,9 +84,6 @@ class UserSettings(Base):
     market_close_time: Mapped[str] = mapped_column(
         Text, nullable=False, default="12:30", server_default=text("'12:30'")
     )
-    snapshot_time: Mapped[str] = mapped_column(
-        Text, nullable=False, default="13:00", server_default=text("'13:00'")
-    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
@@ -233,34 +230,3 @@ class SymbolDailyPrice(Base):
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
 
-
-class Snapshot(Base):
-    __tablename__ = "snapshots"
-    __table_args__ = (
-        UniqueConstraint(
-            "user_id", "symbol_id", "snapshot_date", name="snapshots_user_symbol_date_idx"
-        ),
-        Index("snapshots_user_date_idx", "user_id", "snapshot_date"),
-    )
-
-    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
-    user_id: Mapped[str] = mapped_column(
-        UUIDType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    symbol_id: Mapped[str] = mapped_column(
-        UUIDType, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
-    )
-    snapshot_date: Mapped[str] = mapped_column(String(16), nullable=False)
-    shares: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)
-    avg_cost_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
-    total_cost_toman: Mapped[Decimal] = mapped_column(Numeric(20, 4), nullable=False)
-    price_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
-    current_value_toman: Mapped[Decimal] = mapped_column(Numeric(20, 4), nullable=False)
-    unrealized_pl_toman: Mapped[Decimal] = mapped_column(Numeric(20, 4), nullable=False)
-    unrealized_pl_pct: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False)
-    realized_pl_toman: Mapped[Decimal] = mapped_column(
-        Numeric(20, 4), nullable=False, default=Decimal("0"), server_default=text("0")
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
-    )

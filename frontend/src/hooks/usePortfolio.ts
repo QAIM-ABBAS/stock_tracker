@@ -17,7 +17,6 @@ export interface BrokerInput {
 export interface SettingsInput {
   marketOpenTime: string;
   marketCloseTime: string;
-  snapshotTime: string;
 }
 
 export interface RegisterInput {

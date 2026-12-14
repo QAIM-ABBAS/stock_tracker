@@ -46,10 +46,6 @@ class Settings:
         "http://localhost:4173,http://127.0.0.1:4173",
     )
 
-    snapshot_hour: int = int(os.environ.get("SNAPSHOT_HOUR", "13"))
-    snapshot_minute: int = int(os.environ.get("SNAPSHOT_MINUTE", "0"))
-    enable_scheduler: bool = _flag_env("ENABLE_SCHEDULER")
-
     # On first run (empty symbols table) fetch the full TSETMC instrument list
     # once so symbol search works locally. Disable with SEED_SYMBOLS=0.
     seed_symbols: bool = _flag_env("SEED_SYMBOLS")

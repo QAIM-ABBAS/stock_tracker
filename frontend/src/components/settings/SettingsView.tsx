@@ -31,9 +31,6 @@ export function SettingsView({
   const [marketCloseInput, setMarketCloseInput] = useState(
     settings.marketCloseTime
   );
-  const [snapshotTimeInput, setSnapshotTimeInput] = useState(
-    settings.snapshotTime
-  );
   const [currentPasswordInput, setCurrentPasswordInput] = useState("");
   const [newPasswordInput, setNewPasswordInput] = useState("");
 
@@ -41,7 +38,6 @@ export function SettingsView({
   useEffect(() => {
     setMarketOpenInput(settings.marketOpenTime);
     setMarketCloseInput(settings.marketCloseTime);
-    setSnapshotTimeInput(settings.snapshotTime);
   }, [settings]);
 
   const handleScheduleSubmit = (e: React.FormEvent) => {
@@ -49,7 +45,6 @@ export function SettingsView({
     onSaveSettings({
       marketOpenTime: marketOpenInput,
       marketCloseTime: marketCloseInput,
-      snapshotTime: snapshotTimeInput,
     });
   };
 
@@ -75,7 +70,7 @@ export function SettingsView({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block mb-1.5 opacity-80">
                 {t.marketOpenTimeLabel}
@@ -101,22 +96,6 @@ export function SettingsView({
                 dir="ltr"
                 value={marketCloseInput}
                 onChange={(e) => setMarketCloseInput(e.target.value)}
-                className={`w-full rounded-lg border px-3 py-2 font-mono ${
-                  isDark
-                    ? "bg-slate-950 border-slate-700"
-                    : "bg-slate-50 border-slate-300"
-                }`}
-              />
-            </div>
-            <div>
-              <label className="block mb-1.5 opacity-80">
-                {t.snapshotTimeLabel}
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={snapshotTimeInput}
-                onChange={(e) => setSnapshotTimeInput(e.target.value)}
                 className={`w-full rounded-lg border px-3 py-2 font-mono ${
                   isDark
                     ? "bg-slate-950 border-slate-700"

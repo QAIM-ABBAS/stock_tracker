@@ -108,7 +108,7 @@ export interface SymbolHistoryPointDTO {
   jalaliDateEn: string;
   priceToman: number;
   volume: number | null;
-  source: "tsetmc_daily" | "snapshot" | "transaction_log" | "tsetmc_session";
+  source: "tsetmc_daily" | "transaction_log" | "tsetmc_session";
   buyMarkerPrice: number | null;
   buyShares: number | null;
   sellMarkerPrice: number | null;
@@ -135,8 +135,8 @@ export interface SymbolHistoryResponse {
   symbolId: string;
   ticker: string;
   range: HistoryRange;
-  /** `snapshot_fallback` = TSETMC unavailable, series built from saved snapshots. */
-  source: "tsetmc_daily" | "snapshot_fallback" | "unavailable";
+  /** `unavailable` = TSETMC has no daily closes for this window yet. */
+  source: "tsetmc_daily" | "unavailable";
   points: SymbolHistoryPointDTO[];
   summary: SymbolHistorySummaryDTO | null;
   generatedAt: string;
@@ -164,7 +164,6 @@ export interface PortfolioApiResponse {
     marketDays: string;
     marketOpenTime: string;
     marketCloseTime: string;
-    snapshotTime: string;
   };
   summary: {
     withFees: PortfolioSummaryMetricsDTO;
@@ -206,14 +205,6 @@ export interface PortfolioApiResponse {
     note: string;
   }>;
   charts: {
-    portfolioTimeline: Array<{
-      date: string;
-      jalaliDateFa: string;
-      jalaliDateEn: string;
-      investedToman: number;
-      portfolioValueToman: number;
-      netPlToman: number;
-    }>;
     plByStock: Array<{
       symbolId: string;
       ticker: string;

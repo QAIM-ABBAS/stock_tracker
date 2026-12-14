@@ -1,14 +1,14 @@
 # پرتفوی‌بان بورس — Bourse Portfolio Tracker (TSETMC)
 
-Track Iranian stock (TSETMC) transactions, weighted-average positions, realized and
-unrealized P/L in Toman and daily snapshots.
+Track Iranian stock (TSETMC) transactions, weighted-average positions, and
+realized and unrealized P/L in Toman.
 
 **Stack:** FastAPI + PostgreSQL (psycopg 3, SQLAlchemy 2, Alembic) · React 19 +
 TypeScript + Tailwind CSS v4 built with Vite.
 
 ```
-backend/    FastAPI service — the only owner of the database, auth, Decimal math,
-            TSETMC quotes, snapshots and scheduler.
+backend/    FastAPI service — the only owner of the database, auth, Decimal math
+            and TSETMC quotes.
 frontend/   Vite SPA — presentation only; every number arrives pre-formatted from the API.
 deploy/     Production runbook + host nginx edge config (TLS, backups, troubleshooting).
 ```
@@ -61,8 +61,7 @@ and the edge config is [`deploy/nginx/portfolio.conf`](deploy/nginx/portfolio.co
 | POST/PUT/DELETE | `/api/transactions` | transaction log with share-count validation |
 | GET | `/api/symbols` | `?q=` symbol search over ticker and names (min 2 chars, 20 results; local + TSETMC fallback, table seeded on first run) |
 | GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock detail growth chart (cached per trading day) |
-| PUT | `/api/settings` | fees, tax, language, theme, market hours, snapshot time |
-| POST | `/api/snapshots` | idempotent daily snapshot |
+| PUT | `/api/settings` | fees, tax, language, theme, market hours |
 | GET | `/api/health` | liveness probe |
 
 See `backend/README.md` and `frontend/README.md` for per-side details, and

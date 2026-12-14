@@ -1,8 +1,6 @@
 import React from "react";
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   Cell,
@@ -29,119 +27,6 @@ const ALLOCATION_COLORS = [
   "#14B8A6",
   "#6366F1",
 ];
-
-interface TimelineChartProps {
-  data: Array<{
-    date: string;
-    jalaliDateFa: string;
-    jalaliDateEn: string;
-    investedToman: number;
-    portfolioValueToman: number;
-    netPlToman: number;
-  }>;
-  lang: Language;
-  theme: "dark" | "light";
-}
-
-export function PortfolioTimelineChart({ data, lang, theme }: TimelineChartProps) {
-  const t = translations[lang];
-  const isDark = theme === "dark";
-  const gridColor = isDark ? "#1E293B" : "#E2E8F0";
-  const textColor = isDark ? "#94A3B8" : "#475569";
-
-  return (
-    <div className="h-72 w-full" dir="ltr">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
-          <defs>
-            <linearGradient id="valGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
-              <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
-            </linearGradient>
-            <linearGradient id="invGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.25} />
-              <stop offset="95%" stopColor="#38BDF8" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-          <XAxis
-            dataKey={lang === "fa" ? "jalaliDateFa" : "jalaliDateEn"}
-            tick={{ fill: textColor, fontSize: 11 }}
-          />
-          <YAxis
-            tick={{ fill: textColor, fontSize: 11 }}
-            tickFormatter={(v) => formatToman(v, lang, 0)}
-            width={85}
-          />
-          <Tooltip
-            content={({ active, payload, label }) => {
-              if (!active || !payload || !payload.length) return null;
-              const row = payload[0].payload;
-              return (
-                <div
-                  dir={lang === "fa" ? "rtl" : "ltr"}
-                  className={`rounded-xl border p-3 shadow-xl text-xs space-y-1.5 ${
-                    isDark
-                      ? "bg-slate-900/95 border-slate-700 text-slate-100"
-                      : "bg-white border-slate-200 text-slate-900"
-                  }`}
-                >
-                  <div className="font-bold border-b border-slate-700/40 pb-1">
-                    {label}
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-emerald-400">{t.portfolioValueLine}:</span>
-                    <span className="font-mono font-bold tabular-nums">
-                      {formatToman(row.portfolioValueToman, lang)} {t.toman}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-sky-400">{t.investedCapitalLine}:</span>
-                    <span className="font-mono font-bold tabular-nums">
-                      {formatToman(row.investedToman, lang)} {t.toman}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-700/30">
-                    <span className="opacity-80">{t.unrealizedPl}:</span>
-                    <span
-                      className={`font-mono font-bold tabular-nums ${
-                        row.netPlToman >= 0 ? "text-emerald-400" : "text-rose-400"
-                      }`}
-                    >
-                      {formatToman(row.netPlToman, lang)} {t.toman}
-                    </span>
-                  </div>
-                </div>
-              );
-            }}
-          />
-          <Legend
-            formatter={(value) =>
-              value === "portfolioValueToman"
-                ? t.portfolioValueLine
-                : t.investedCapitalLine
-            }
-          />
-          <Area
-            type="monotone"
-            dataKey="investedToman"
-            stroke="#38BDF8"
-            strokeWidth={2}
-            strokeDasharray="5 5"
-            fill="url(#invGradient)"
-          />
-          <Area
-            type="monotone"
-            dataKey="portfolioValueToman"
-            stroke="#10B981"
-            strokeWidth={2.5}
-            fill="url(#valGradient)"
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
 
 interface PlBarChartProps {
   data: Array<{
