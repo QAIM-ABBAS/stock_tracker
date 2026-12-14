@@ -4,79 +4,91 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import require_user
+from ..deps import error, require_user
 from ..models import Symbol, User
 from ..providers.price_provider import default_price_provider
+from ..services.history_service import DEFAULT_RANGE, RANGE_SPECS, build_symbol_history
 from ..utils.format import dec_str
 
 router = APIRouter(prefix="/api/symbols", tags=["symbols"])
 
+# Search only runs once the user has typed enough to be meaningful, and never
+# returns more rows than a dropdown can usefully show.
+MIN_QUERY_LENGTH = 2
+MAX_QUERY_LENGTH = 80
+SEARCH_LIMIT = 20
+
+_LIKE_ESCAPE = "\\"
+
 
 def _symbol_payload(symbol: Symbol) -> dict[str, Any]:
+    """Only the columns the symbol picker actually renders."""
     return {
         "id": symbol.id,
         "ticker": symbol.ticker,
         "nameFa": symbol.name_fa,
         "nameEn": symbol.name_en,
         "sectorFa": symbol.sector_fa,
-        "sectorEn": symbol.sector_en,
-        "tsetmcInsCode": symbol.tsetmc_ins_code,
         "lastTradePriceToman": dec_str(symbol.last_trade_price_toman),
-        "closePriceToman": dec_str(symbol.close_price_toman),
-        "prevCloseToman": dec_str(symbol.prev_close_toman),
-        "dailyChangePct": dec_str(symbol.daily_change_pct),
-        "volume": dec_str(symbol.volume),
-        "tradeValueToman": dec_str(symbol.trade_value_toman),
-        "highToman": dec_str(symbol.high_toman),
-        "lowToman": dec_str(symbol.low_toman),
-        "priceSource": symbol.price_source,
     }
 
 
-@router.get("")
-def search_symbols(
-    request: Request,
-    q: str = "",
-    force: bool = False,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_user),
-):
-    query = (q or "").strip().lower()
+def _escape_like(value: str) -> str:
+    """Neutralise LIKE wildcards so user input matches literally."""
+    return (
+        value.replace(_LIKE_ESCAPE, _LIKE_ESCAPE * 2)
+        .replace("%", _LIKE_ESCAPE + "%")
+        .replace("_", _LIKE_ESCAPE + "_")
+    )
 
-    all_symbols = db.execute(select(Symbol)).scalars().all()
-    if not query:
-        return {"symbols": [_symbol_payload(sym) for sym in all_symbols]}
 
-    # Unless forced, return early from the local cache so a stale/similar
-    # cached match (e.g. "کنور" for query "نور") doesn't block a live lookup.
-    if not force:
-        filtered = [
-            sym
-            for sym in all_symbols
-            if query in sym.ticker.lower()
-            or query in sym.name_fa.lower()
-            or query in sym.name_en.lower()
-        ]
-        if filtered:
-            return {"symbols": [_symbol_payload(sym) for sym in filtered]}
+def _search_local(db: Session, query: str) -> list[Symbol]:
+    """Parameterised, column-scoped, limited search over the local index."""
+    escaped = _escape_like(query)
+    contains = f"%{escaped}%"
+    starts_with = f"{escaped}%"
 
-    # Fall back to the live TSETMC instrument search and cache new symbols locally.
+    # Ticker matches are the most specific, then names; prefix matches rank
+    # above matches found in the middle of a value.
+    rank = case(
+        (Symbol.ticker.ilike(starts_with, escape=_LIKE_ESCAPE), 0),
+        (Symbol.name_fa.ilike(starts_with, escape=_LIKE_ESCAPE), 1),
+        (Symbol.name_en.ilike(starts_with, escape=_LIKE_ESCAPE), 2),
+        else_=3,
+    )
+
+    stmt = (
+        select(Symbol)
+        .where(
+            or_(
+                Symbol.ticker.ilike(contains, escape=_LIKE_ESCAPE),
+                Symbol.name_fa.ilike(contains, escape=_LIKE_ESCAPE),
+                Symbol.name_en.ilike(contains, escape=_LIKE_ESCAPE),
+            )
+        )
+        .order_by(rank, Symbol.ticker)
+        .limit(SEARCH_LIMIT)
+    )
+    return list(db.execute(stmt).scalars().all())
+
+
+def _cache_remote_matches(db: Session, query: str) -> None:
+    """Pull matches from TSETMC and cache the new tickers locally."""
     remote_results = default_price_provider.search_symbols(query)
+    if not remote_results:
+        return
 
-    # Deduplicate remote results by ticker (TSETMC may return the same ticker
-    # with different insCodes) and skip symbols already cached locally.
-    seen_tickers: set[str] = set()
     existing_tickers = {
-        s.lower()
-        for s in db.execute(select(Symbol.ticker)).scalars().all()
+        s.lower() for s in db.execute(select(Symbol.ticker)).scalars().all()
     }
+    seen_tickers: set[str] = set()
     new_symbols = []
-    for remote in remote_results:
+    for remote in remote_results[:SEARCH_LIMIT]:
         if not remote.ticker or not remote.tsetmc_ins_code:
             continue
         key = remote.ticker.lower()
@@ -98,14 +110,56 @@ def search_symbols(
                 prev_close_toman=price,
             )
         )
-    db.add_all(new_symbols)
-    db.commit()
 
-    updated = db.execute(select(Symbol)).scalars().all()
-    return {
-        "symbols": [
-            _symbol_payload(sym)
-            for sym in updated
-            if query in sym.ticker.lower() or query in sym.name_fa.lower()
-        ]
-    }
+    if new_symbols:
+        db.add_all(new_symbols)
+        db.commit()
+
+
+@router.get("")
+def search_symbols(
+    request: Request,
+    q: str = "",
+    force: bool = False,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    query = (q or "").strip()
+    if len(query) < MIN_QUERY_LENGTH:
+        return {"symbols": []}
+    query = query[:MAX_QUERY_LENGTH]
+
+    if not force:
+        matches = _search_local(db, query)
+        if matches:
+            return {"symbols": [_symbol_payload(sym) for sym in matches]}
+
+    # Local miss (or an explicit refresh): ask TSETMC, cache what is new, then
+    # run the same limited query so the response shape stays consistent.
+    _cache_remote_matches(db, query)
+    return {"symbols": [_symbol_payload(sym) for sym in _search_local(db, query)]}
+
+
+@router.get("/{symbol_id}/history")
+def symbol_price_history(
+    symbol_id: str,
+    range_key: str = Query(DEFAULT_RANGE, alias="range"),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    """Daily closes for one symbol over 1m / 3m / 6m / 1y, cached per trading day.
+
+    Fetched on demand (never for the whole catalog) and reused across ranges.
+    """
+    normalized = (range_key or DEFAULT_RANGE).strip().lower()
+    if normalized not in RANGE_SPECS:
+        return error(
+            400,
+            "بازه زمانی نامعتبر است. / Invalid range. Use one of: 1m, 3m, 6m, 1y.",
+        )
+
+    symbol = db.get(Symbol, symbol_id)
+    if symbol is None:
+        return error(404, "نماد یافت نشد. / Symbol not found.")
+
+    return build_symbol_history(db, user.id, symbol, normalized)

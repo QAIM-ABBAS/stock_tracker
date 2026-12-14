@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Dict, List, Optional
 
@@ -74,6 +74,15 @@ class SymbolSearchResult:
     name_fa: str
     tsetmc_ins_code: str
     sector_fa: str = "بورس تهران"
+
+
+@dataclass(frozen=True)
+class DailyPricePoint:
+    """One trading day's close for one instrument (money already in Toman)."""
+
+    price_date: date
+    close_price_toman: Decimal
+    volume: Decimal
 
 
 @dataclass(frozen=True)
@@ -164,6 +173,12 @@ class PriceProvider(ABC):
 
     @abstractmethod
     def fetch_all_symbols(self) -> List[SymbolListResult]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def fetch_daily_history(
+        self, ins_code: str, days: int = 300
+    ) -> List[DailyPricePoint]:
         raise NotImplementedError
 
 
@@ -265,6 +280,64 @@ class TsetmcPriceProvider(PriceProvider):
                 "TSETMC quote fetch failed for %s (insCode %s): %s", ticker, ins_code, exc
             )
             return None
+
+    def fetch_daily_history(
+        self, ins_code: str, days: int = 300
+    ) -> List[DailyPricePoint]:
+        """Daily closes for one instrument, oldest first.
+
+        ``days`` counts *trading* days (TSETMC keeps them in the response), so a
+        one-year window asks for ~250 and a month for ~22. Prices arrive in Rial
+        and go through :func:`rial_to_toman` exactly once.
+        """
+        top = max(1, min(int(days), 2000))
+        try:
+            url = (
+                f"{self.BASE_URL}/ClosingPrice/GetClosingPriceDailyList/"
+                f"{urllib.parse.quote(str(ins_code))}/{top}"
+            )
+            data = self._fetch_json(url, timeout_s=max(self.timeout_s, 10.0))
+        except Exception as exc:  # noqa: BLE001 - provider failures are non-fatal
+            logger.warning(
+                "TSETMC daily history fetch failed for insCode %s (%s days): %s",
+                ins_code,
+                top,
+                exc,
+            )
+            return []
+
+        listing = data.get("closingPriceDaily") or []
+        if not isinstance(listing, list):
+            return []
+
+        points: List[DailyPricePoint] = []
+        for item in listing:
+            raw_date = str(item.get("dEven") or "")
+            if len(raw_date) != 8 or not raw_date.isdigit():
+                continue
+            try:
+                price_date = date(
+                    int(raw_date[:4]), int(raw_date[4:6]), int(raw_date[6:8])
+                )
+            except ValueError:
+                continue
+
+            close_toman = rial_to_toman(
+                item.get("pClosing") or item.get("pDrCotVal") or 0
+            )
+            if close_toman <= ZERO:
+                continue
+
+            points.append(
+                DailyPricePoint(
+                    price_date=price_date,
+                    close_price_toman=close_toman,
+                    volume=Decimal(str(item.get("qTotTran5J") or 0)),
+                )
+            )
+
+        points.sort(key=lambda point: point.price_date)
+        return points
 
     def search_symbols(self, query: str) -> List[SymbolSearchResult]:
         trimmed = (query or "").strip()

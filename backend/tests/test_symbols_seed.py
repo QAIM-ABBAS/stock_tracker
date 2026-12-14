@@ -277,3 +277,80 @@ def test_symbols_endpoint_uses_seeded_rows_without_live_search(client, monkeypat
     symbols = res.json()["symbols"]
     assert [s["ticker"] for s in symbols] == ["فولاد"]
     assert symbols[0]["lastTradePriceToman"] == "7565"
+
+
+def _register(client, username: str = "searcher") -> None:
+    res = client.post(
+        "/api/auth",
+        json={
+            "action": "register",
+            "email": f"{username}@example.com",
+            "username": username,
+            "fullName": "Search User",
+            "password": "password123",
+        },
+    )
+    assert res.status_code == 200, res.text
+
+
+def _add_symbols(client, tickers: list[str]) -> None:
+    session = client.session_factory()
+    try:
+        session.add_all(
+            [
+                Symbol(
+                    ticker=ticker,
+                    name_fa=ticker,
+                    name_en=ticker,
+                    tsetmc_ins_code=f"ins-{ticker}",
+                    sector_fa="بورس تهران",
+                    sector_en="Tehran Stock Exchange",
+                    last_trade_price_toman=Decimal("1000"),
+                    close_price_toman=Decimal("1000"),
+                    prev_close_toman=Decimal("1000"),
+                )
+                for ticker in tickers
+            ]
+        )
+        session.commit()
+    finally:
+        session.close()
+
+
+def test_symbols_endpoint_ignores_short_or_empty_queries(client) -> None:
+    _add_symbols(client, ["فولاد"])
+    _register(client)
+
+    for query in ("", "   ", "ف", " ف "):
+        res = client.get("/api/symbols", params={"q": query})
+        assert res.status_code == 200
+        assert res.json() == {"symbols": []}
+
+
+def test_symbols_endpoint_limits_results_and_returns_only_picker_fields(client) -> None:
+    tickers = [f"TEST{i:02d}" for i in range(25)]
+    _add_symbols(client, tickers)
+    _register(client)
+
+    res = client.get("/api/symbols", params={"q": "test"})
+    assert res.status_code == 200
+    symbols = res.json()["symbols"]
+    assert len(symbols) == 20
+    # Only the columns the picker renders come back.
+    assert set(symbols[0]) == {
+        "id",
+        "ticker",
+        "nameFa",
+        "nameEn",
+        "sectorFa",
+        "lastTradePriceToman",
+    }
+
+
+def test_symbols_endpoint_treats_like_wildcards_as_literal_text(client) -> None:
+    _add_symbols(client, ["A%B", "AXB"])
+    _register(client, username="wildcard")
+
+    res = client.get("/api/symbols", params={"q": "A%"})
+    assert res.status_code == 200
+    assert [s["ticker"] for s in res.json()["symbols"]] == ["A%B"]

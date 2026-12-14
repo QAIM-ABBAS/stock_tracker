@@ -60,6 +60,7 @@ and the edge config is [`deploy/nginx/portfolio.conf`](deploy/nginx/portfolio.co
 | GET/POST | `/api/portfolio` | portfolio state; cash balance adjustment, acceptance scenario |
 | POST/PUT/DELETE | `/api/transactions` | transaction log with share-count validation |
 | GET | `/api/symbols` | `?q=` symbol search over ticker and names (min 2 chars, 20 results; local + TSETMC fallback, table seeded on first run) |
+| GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock detail growth chart (cached per trading day) |
 | PUT | `/api/settings` | fees, tax, language, theme, market hours, snapshot time |
 | POST | `/api/snapshots` | idempotent daily snapshot |
 | GET | `/api/health` | liveness probe |

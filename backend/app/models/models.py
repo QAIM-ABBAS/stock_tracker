@@ -202,6 +202,38 @@ class Transaction(Base):
     )
 
 
+class SymbolDailyPrice(Base):
+    """Daily close of one instrument, cached so charts work without TSETMC.
+
+    One row per trading day. Populated on demand from the TSETMC daily closing
+    list (``ClosingPrice/GetClosingPriceDailyList``) and reused for every range
+    the user asks for, so 5,000 catalog symbols cost nothing until opened.
+    """
+
+    __tablename__ = "symbol_daily_prices"
+    __table_args__ = (
+        UniqueConstraint(
+            "symbol_id", "price_date", name="symbol_daily_prices_symbol_date_idx"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
+    symbol_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
+    )
+    price_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    close_price_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    volume: Mapped[Decimal] = mapped_column(
+        Numeric(20, 0), nullable=False, default=Decimal("0"), server_default=text("0")
+    )
+    source: Mapped[str] = mapped_column(
+        Text, nullable=False, default="tsetmc_daily", server_default=text("'tsetmc_daily'")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+
+
 class Snapshot(Base):
     __tablename__ = "snapshots"
     __table_args__ = (

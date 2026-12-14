@@ -94,6 +94,54 @@ export interface BrokerDTO {
   isDefault: boolean;
 }
 
+/** Windows offered by the stock detail growth chart. */
+export type HistoryRange = "1m" | "3m" | "6m" | "1y";
+
+/**
+ * One point of `GET /api/symbols/{id}/history` -> `points`.
+ * Unlike the money DTOs above these stay numeric because recharts consumes them;
+ * the UI formats them with the same helpers as every other chart.
+ */
+export interface SymbolHistoryPointDTO {
+  date: string;
+  jalaliDateFa: string;
+  jalaliDateEn: string;
+  priceToman: number;
+  volume: number | null;
+  source: "tsetmc_daily" | "snapshot" | "transaction_log" | "tsetmc_session";
+  buyMarkerPrice: number | null;
+  buyShares: number | null;
+  sellMarkerPrice: number | null;
+  sellShares: number | null;
+}
+
+/** First/last/high/low over the selected window, computed server-side. */
+export interface SymbolHistorySummaryDTO {
+  startDate: string;
+  endDate: string;
+  firstPriceToman: number;
+  lastPriceToman: number;
+  changeToman: number;
+  changePct: number;
+  highToman: number;
+  highDate: string;
+  lowToman: number;
+  lowDate: string;
+  tradingDays: number;
+}
+
+/** Full `GET /api/symbols/{id}/history?range=1m|3m|6m|1y` payload. */
+export interface SymbolHistoryResponse {
+  symbolId: string;
+  ticker: string;
+  range: HistoryRange;
+  /** `snapshot_fallback` = TSETMC unavailable, series built from saved snapshots. */
+  source: "tsetmc_daily" | "snapshot_fallback" | "unavailable";
+  points: SymbolHistoryPointDTO[];
+  summary: SymbolHistorySummaryDTO | null;
+  generatedAt: string;
+}
+
 
 /** Full `GET /api/portfolio` payload consumed by the dashboard. */
 export interface PortfolioApiResponse {

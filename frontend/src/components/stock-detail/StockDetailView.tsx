@@ -1,11 +1,10 @@
-import { StockPriceHistoryChart } from "@/components/PortfolioCharts";
-import { translations, Language } from "@/i18n/translations";
+import { Language } from "@/i18n/translations";
 import type { EnrichedPositionDTO, PortfolioApiResponse } from "@/types/api";
 import type { Theme } from "@/types/ui";
-import { DashboardCard } from "@/components/dashboard/cards/DashboardCard";
 import { PositionSummaryCard } from "./PositionSummaryCard";
 import { WhatIfSimulatorCard } from "./WhatIfSimulatorCard";
 import { LotHistoryCard } from "./LotHistoryCard";
+import { StockGrowthChart } from "./StockGrowthChart";
 
 interface StockDetailViewProps {
   portfolio: PortfolioApiResponse;
@@ -24,8 +23,6 @@ export function StockDetailView({
   theme,
   onSelectSymbol,
 }: StockDetailViewProps) {
-  const t = translations[lang];
-
   return (
     <div className="space-y-6">
       {/* Stock Selector Pills */}
@@ -64,15 +61,12 @@ export function StockDetailView({
         />
 
         {/* Price History Chart with Buy/Sell Markers */}
-        <DashboardCard theme={theme} className="p-5">
-          <h3 className="text-sm font-bold mb-3">{t.chartStockHistoryTitle}</h3>
-          <StockPriceHistoryChart
-            data={position.priceHistorySeries}
-            ticker={position.ticker}
-            lang={lang}
-            theme={theme}
-          />
-        </DashboardCard>
+        <StockGrowthChart
+          symbolId={position.symbolId}
+          ticker={position.ticker}
+          lang={lang}
+          theme={theme}
+        />
       </div>
 
       <LotHistoryCard position={position} lang={lang} theme={theme} />
