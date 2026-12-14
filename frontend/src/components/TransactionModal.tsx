@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Decimal from "decimal.js";
 import { X, Search, Calculator, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { JalaliDatePicker } from "./JalaliDatePicker";
@@ -13,6 +13,38 @@ import {
 import { gregorianToJalali } from "@/lib/jalali";
 import { translations, Language } from "@/i18n/translations";
 import type { BrokerDTO } from "@/types/api";
+
+const SEARCH_DEBOUNCE_MS = 300;
+const MIN_SEARCH_CHARS = 2;
+const SEARCH_RESULT_LIMIT = 20;
+
+/** Wraps the parts of `text` that match `query` (case-insensitive). */
+function HighlightMatch({ text, query }: { text: string; query: string }) {
+  const needle = query.trim();
+  if (!needle) return <>{text}</>;
+
+  const haystack = text.toLowerCase();
+  const lowerNeedle = needle.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  let index = haystack.indexOf(lowerNeedle);
+
+  while (index !== -1) {
+    if (index > cursor) parts.push(text.slice(cursor, index));
+    parts.push(
+      <mark
+        key={`${index}-${parts.length}`}
+        className="rounded bg-emerald-500/30 px-0.5 text-inherit"
+      >
+        {text.slice(index, index + needle.length)}
+      </mark>
+    );
+    cursor = index + needle.length;
+    index = haystack.indexOf(lowerNeedle, cursor);
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return <>{parts}</>;
+}
 
 export interface SymbolOption {
   id: string;
@@ -84,9 +116,14 @@ export function TransactionModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedBrokerId, setSelectedBrokerId] = useState<string | null>(null);
-  const [remoteSymbols, setRemoteSymbols] = useState<SymbolOption[]>([]);
+  const [searchResults, setSearchResults] = useState<SymbolOption[]>([]);
+  const [selectedSymbolHint, setSelectedSymbolHint] = useState<SymbolOption | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchNonce, setSearchNonce] = useState(0);
   const [symbolSort, setSymbolSort] = useState<"default" | "priceAsc">("default");
+  const forceSearchRef = useRef(false);
+  const symbolSelectorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (editTx) {
@@ -114,61 +151,92 @@ export function TransactionModal({
     }
   }, [editTx, defaultSymbolId, open, symbolsCatalog, brokers, todayJalali]);
 
-  // When the user types in the symbol search, call the backend /api/symbols endpoint.
-  // It searches the local DB and, on a miss, falls back to the live TSETMC instrument
-  // search and caches newly discovered symbols so they can be selected and traded.
-  const fetchRemoteSymbols = useCallback(
-    async (query: string, force = false) => {
-      const q = query.trim();
-      if (!q) {
-        setRemoteSymbols([]);
-        return;
-      }
-      setSearchLoading(true);
-      try {
-        const url = `/api/symbols?q=${encodeURIComponent(q)}${
-          force ? "&force=1" : ""
-        }`;
-        const res = await fetch(url);
-        const data = await res.json();
-        const remote = (Array.isArray(data.symbols) ? data.symbols : []).map(
-          (s: any) => ({
-            id: s.id,
-            ticker: s.ticker,
-            nameFa: s.nameFa,
-            nameEn: s.nameEn,
-            sectorFa: s.sectorFa,
-            lastTradePriceToman: s.lastTradePriceToman,
-          })
-        );
-        // Keep only symbols not already present in the local catalog (match by ticker).
-        const localTickers = new Set(
-          symbolsCatalog.map((s) => s.ticker.toLowerCase())
-        );
-        setRemoteSymbols(
-          remote.filter((s: any) => !localTickers.has(s.ticker.toLowerCase()))
-        );
-      } catch {
-        setRemoteSymbols([]);
-      } finally {
-        setSearchLoading(false);
-      }
-    },
-    [symbolsCatalog]
-  );
-
+  // Server-side symbol search: wait 300 ms after typing, cancel the previous
+  // request, and skip queries shorter than the backend's minimum.
   useEffect(() => {
-    if (symbolQuery.trim()) {
-      fetchRemoteSymbols(symbolQuery);
-    } else {
-      setRemoteSymbols([]);
+    const q = symbolQuery.trim();
+    if (q.length < MIN_SEARCH_CHARS) {
+      setSearchResults([]);
+      setSearchError(null);
+      setSearchLoading(false);
+      return;
     }
-  }, [symbolQuery, fetchRemoteSymbols]);
 
-  const allSymbols = useMemo(
-    () => [...symbolsCatalog, ...remoteSymbols],
-    [symbolsCatalog, remoteSymbols]
-  );
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const force = forceSearchRef.current;
+      forceSearchRef.current = false;
+      setSearchLoading(true);
+      setSearchError(null);
+      try {
+        const res = await fetch(
+          `/api/symbols?q=${encodeURIComponent(q)}${force ? "&force=1" : ""}`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) {
+          throw new Error(`Symbol search failed (${res.status})`);
+        }
+        const data = await res.json();
+        const results: SymbolOption[] = (
+          Array.isArray(data.symbols) ? data.symbols : []
+        ).map((s: any) => ({
+          id: s.id,
+          ticker: s.ticker,
+          nameFa: s.nameFa,
+          nameEn: s.nameEn,
+          sectorFa: s.sectorFa,
+          lastTradePriceToman: s.lastTradePriceToman,
+        }));
+        setSearchResults(results);
+      } catch (err) {
+        // Aborts are expected whenever the user keeps typing; ignore them.
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setSearchResults([]);
+          setSearchError(
+            lang === "fa"
+              ? "جستجو ناموفق بود. دوباره تلاش کنید."
+              : "Search failed. Please try again."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearchLoading(false);
+        }
+      }
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [symbolQuery, searchNonce, lang]);
+
+  // Close the results list when the user clicks anywhere outside the picker.
+  useEffect(() => {
+    if (!showSymbolDropdown) return;
+    const onMouseDown = (event: MouseEvent) => {
+      if (!symbolSelectorRef.current?.contains(event.target as Node)) {
+        setShowSymbolDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    return () => document.removeEventListener("mousedown", onMouseDown);
+  }, [showSymbolDropdown]);
+
+  const trimmedSymbolQuery = symbolQuery.trim();
+
+  // Keep every symbol the user can currently see or has selected, deduped by id.
+  const allSymbols = useMemo(() => {
+    const byId = new Map<string, SymbolOption>();
+    for (const sym of symbolsCatalog) byId.set(sym.id, sym);
+    for (const sym of searchResults) byId.set(sym.id, sym);
+    // A picked remote symbol drops out of the results once the query changes;
+    // remember it so the selected row still shows the right ticker and price.
+    if (selectedSymbolHint && selectedSymbolHint.id === selectedSymbolId) {
+      byId.set(selectedSymbolHint.id, selectedSymbolHint);
+    }
+    return [...byId.values()];
+  }, [symbolsCatalog, searchResults, selectedSymbolHint, selectedSymbolId]);
 
   const selectedSymbol = useMemo(
     () =>
@@ -192,16 +260,15 @@ export function TransactionModal({
     [txType, selectedSymbolId, buyBrokerIdsBySymbolId]
   );
 
-  const filteredSymbols = useMemo(() => {
-    const q = symbolQuery.trim().toLowerCase();
-    let list = allSymbols;
-    if (q) {
-      list = list.filter(
-        (s) =>
-          s.ticker.toLowerCase().includes(q) ||
-          s.nameFa.toLowerCase().includes(q) ||
-          s.nameEn.toLowerCase().includes(q)
-      );
+  const displayedSymbols = useMemo(() => {
+    let list: SymbolOption[];
+    if (trimmedSymbolQuery.length >= MIN_SEARCH_CHARS) {
+      list = searchResults;
+    } else if (trimmedSymbolQuery.length === 0) {
+      // Nothing typed yet: offer a short starting list from the local catalog.
+      list = symbolsCatalog.slice(0, SEARCH_RESULT_LIMIT);
+    } else {
+      list = [];
     }
     if (symbolSort === "priceAsc") {
       list = [...list].sort((a, b) => {
@@ -211,7 +278,7 @@ export function TransactionModal({
       });
     }
     return list;
-  }, [allSymbols, symbolQuery, symbolSort]);
+  }, [trimmedSymbolQuery, searchResults, symbolsCatalog, symbolSort]);
 
   const currentlyHeldShares = Number(
     heldSharesBySymbolId[selectedSymbolId] || "0"
@@ -367,12 +434,13 @@ export function TransactionModal({
           </div>
 
           {/* Searchable Symbol Selector */}
-          <div className="relative">
+          <div className="relative" ref={symbolSelectorRef}>
             <label className="block text-xs font-medium mb-1.5 opacity-80">
               {t.symbol} (جستجو با نام یا نماد فارسی، مثلاً فباهنر)
             </label>
             <div
-              onClick={() => setShowSymbolDropdown((s) => !s)}
+              onClick={() => setShowSymbolDropdown(true)}
+              onFocus={() => setShowSymbolDropdown(true)}
               className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
                 isDark
                   ? "bg-slate-950 border-slate-700"
@@ -414,6 +482,7 @@ export function TransactionModal({
                     type="text"
                     value={symbolQuery}
                     onChange={(e) => setSymbolQuery(e.target.value)}
+                    onFocus={() => setShowSymbolDropdown(true)}
                     placeholder={
                       lang === "fa"
                         ? "جستجوی نماد (فباهنر، فولاد، فملی...)"
@@ -427,7 +496,18 @@ export function TransactionModal({
                       {lang === "fa" ? "در حال جستجو..." : "Searching..."}
                     </span>
                   )}
-                  {symbolQuery.trim() && (
+                  {symbolQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSymbolQuery("")}
+                      className="p-0.5 rounded opacity-60 hover:opacity-100 hover:text-emerald-400 transition"
+                      title={lang === "fa" ? "پاک کردن" : "Clear"}
+                      aria-label={lang === "fa" ? "پاک کردن جستجو" : "Clear search"}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {trimmedSymbolQuery && (
                     <>
                       <button
                         type="button"
@@ -447,35 +527,50 @@ export function TransactionModal({
                             ? "پیش‌فرض"
                             : "Default"}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => fetchRemoteSymbols(symbolQuery, true)}
-                        className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
-                        title={t.forceSearch}
-                        aria-label={t.forceSearch}
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                      </button>
+                      {trimmedSymbolQuery.length >= MIN_SEARCH_CHARS && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            forceSearchRef.current = true;
+                            setSearchNonce((n) => n + 1);
+                          }}
+                          className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
+                          title={t.forceSearch}
+                          aria-label={t.forceSearch}
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
-                {filteredSymbols.length === 0 ? (
+                {displayedSymbols.length === 0 ? (
                   <div className="px-3 py-2 text-xs opacity-60 text-center">
-                    {symbolQuery.trim()
-                      ? lang === "fa"
+                    {searchError ? (
+                      <span className="text-rose-400">{searchError}</span>
+                    ) : searchLoading ? (
+                      lang === "fa" ? "در حال جستجو..." : "Searching..."
+                    ) : trimmedSymbolQuery.length > 0 &&
+                      trimmedSymbolQuery.length < MIN_SEARCH_CHARS ? (
+                      lang === "fa"
+                        ? `حداقل ${MIN_SEARCH_CHARS} حرف تایپ کنید.`
+                        : `Type at least ${MIN_SEARCH_CHARS} characters.`
+                    ) : trimmedSymbolQuery ? (
+                      lang === "fa"
                         ? "نماد پیدا نشد. نام یا نماد دیگری تست کنید."
                         : "No symbols found. Try another name or ticker."
-                      : lang === "fa"
-                        ? "هیچ نمادی موجود نیست."
-                        : "No symbols available."}
+                    ) : lang === "fa"
+                      ? "هیچ نمادی موجود نیست."
+                      : "No symbols available."}
                   </div>
                 ) : (
-                  filteredSymbols.map((sym) => (
+                  displayedSymbols.map((sym) => (
                     <button
                       key={sym.id}
                       type="button"
                       onClick={() => {
                         setSelectedSymbolId(sym.id);
+                        setSelectedSymbolHint(sym);
                         setPriceInput(sym.lastTradePriceToman);
                         setShowSymbolDropdown(false);
                       }}
@@ -485,10 +580,13 @@ export function TransactionModal({
                     >
                       <div>
                         <span className="font-bold text-emerald-400">
-                          {sym.ticker}
+                          <HighlightMatch text={sym.ticker} query={trimmedSymbolQuery} />
                         </span>{" "}
                         <span className="opacity-80">
-                          ({lang === "fa" ? sym.nameFa : sym.nameEn})
+                          (<HighlightMatch
+                            text={lang === "fa" ? sym.nameFa : sym.nameEn}
+                            query={trimmedSymbolQuery}
+                          />)
                         </span>
                     </div>
                     <span className="font-mono tabular-nums">

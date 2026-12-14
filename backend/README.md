@@ -42,7 +42,7 @@ PostgreSQL and the frontend in the root `docker-compose.yml` — see `deploy/REA
 | GET | `/api/portfolio` | `?refresh=true` re-fetches TSETMC quotes |
 | POST | `/api/portfolio` | `cash_adjust`, `acceptance_scenario` |
 | POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
-| GET | `/api/symbols` | local search with TSETMC fallback |
+| GET | `/api/symbols` | `?q=` search over ticker/name columns (min 2 chars, `LIMIT 20`, local with TSETMC fallback) |
 | PUT | `/api/settings` | fees, tax, language, theme, market hours, snapshot time |
 | POST | `/api/snapshots` | idempotent daily snapshot (same date = upsert) |
 | GET | `/api/health` | `{"ok": true}` |
