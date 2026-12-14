@@ -21,7 +21,7 @@ interface PositionsTableProps {
   sortAsc: boolean;
   onSortChange: (field: SortField) => void;
   /** Open the stock detail view for a row. */
-  onOpenStockDetail: (symbolId: number) => void;
+  onOpenStockDetail: (symbolId: string) => void;
 }
 
 /** Sortable holdings table, one row per open position. */

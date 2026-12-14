@@ -78,7 +78,7 @@ class TransactionRecord:
     price_toman: Decimal
     shares: Decimal
     date: datetime
-    id: int = 0
+    id: str = ""
     invested_amount_input_toman: Optional[Decimal] = None
     leftover_cash_toman: Decimal = Decimal("0")
     note: Optional[str] = None
@@ -129,7 +129,7 @@ class LotAuditEntry:
     avg_cost_after: str
     realized_pl: str
     leftover_cash_toman: str
-    transaction_id: Optional[int] = None
+    transaction_id: Optional[str] = None
     note: Optional[str] = None
 
 
@@ -137,7 +137,7 @@ class LotAuditEntry:
 class PositionResult:
     """Calculated position state for a single stock symbol (fees included)."""
 
-    symbol_id: int
+    symbol_id: str
     ticker: str
     shares_held: Decimal
     current_price_toman: Decimal
@@ -151,7 +151,7 @@ class PositionResult:
 
 @dataclass(frozen=True)
 class PerformerSummary:
-    symbol_id: int
+    symbol_id: str
     ticker: str
     name_fa: Optional[str]
     name_en: Optional[str]
@@ -241,7 +241,7 @@ def calculate_buy_from_amount(
 
 
 def calculate_position(
-    symbol_id: int,
+    symbol_id: str,
     ticker: str,
     transactions: List[TransactionRecord],
     current_price_toman: Decimal | int | str,
@@ -461,7 +461,7 @@ def calculate_portfolio(
 
 
 def simulate_what_if(
-    target_symbol_id: int,
+    target_symbol_id: str,
     hypothetical_price_toman: Decimal | int | str,
     all_positions_input: List[dict],
     fees: Optional[FeeSettings] = None,

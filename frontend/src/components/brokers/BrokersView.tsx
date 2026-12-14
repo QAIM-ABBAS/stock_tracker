@@ -13,9 +13,9 @@ interface BrokersViewProps {
   lang: Language;
   theme: Theme;
   onCreate: (input: BrokerInput) => Promise<boolean>;
-  onUpdate: (id: number, input: BrokerInput) => Promise<boolean>;
-  onDelete: (id: number) => Promise<boolean>;
-  onSetDefault: (id: number) => Promise<boolean>;
+  onUpdate: (id: string, input: BrokerInput) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
+  onSetDefault: (id: string) => Promise<boolean>;
 }
 
 /** Broker management: read-only bourse defaults plus the user's custom brokers. */

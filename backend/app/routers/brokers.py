@@ -29,7 +29,7 @@ def _user_payload(user: User) -> dict[str, Any]:
     }
 
 
-def _broker_list_payload(db: Session, user_id: int) -> list[dict[str, Any]]:
+def _broker_list_payload(db: Session, user_id: str) -> list[dict[str, Any]]:
     brokers = (
         db.execute(
             select(Broker)
@@ -134,7 +134,7 @@ def create_broker(
 
 @router.put("/{broker_id}")
 def update_broker(
-    broker_id: int,
+    broker_id: str,
     body: Optional[dict[str, Any]] = Body(default=None),
     db: Session = Depends(get_db),
     user = Depends(require_user),
@@ -207,7 +207,7 @@ def update_broker(
 
 @router.delete("/{broker_id}")
 def delete_broker(
-    broker_id: int,
+    broker_id: str,
     db: Session = Depends(get_db),
     user = Depends(require_user),
 ):

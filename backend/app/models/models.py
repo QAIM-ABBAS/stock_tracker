@@ -9,17 +9,18 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
+from uuid import uuid4
 
 from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
     Index,
-    Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
     text,
 )
@@ -30,6 +31,17 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def new_uuid() -> str:
+    """Primary/foreign key value: a UUID string (native UUID on PostgreSQL)."""
+    return str(uuid4())
+
+
+# ``as_uuid=False`` keeps ids as plain strings end to end: JSON payloads, query
+# params and the React client all treat them as opaque strings, and PostgreSQL
+# still stores them in its native ``uuid`` column type.
+UUIDType = Uuid(as_uuid=False)
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -37,7 +49,7 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     username: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     full_name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -53,9 +65,9 @@ class User(Base):
 class UserSettings(Base):
     __tablename__ = "user_settings"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True
     )
     language: Mapped[str] = mapped_column(
         Text, nullable=False, default="fa", server_default=text("'fa'")
@@ -83,7 +95,7 @@ class UserSettings(Base):
 class Symbol(Base):
     __tablename__ = "symbols"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
     ticker: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     name_fa: Mapped[str] = mapped_column(Text, nullable=False)
     name_en: Mapped[str] = mapped_column(Text, nullable=False)
@@ -125,9 +137,9 @@ class Broker(Base):
         Index("brokers_user_id_idx", "user_id"),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     buy_fee_pct: Mapped[Decimal] = mapped_column(
@@ -160,15 +172,15 @@ class Transaction(Base):
         Index("transactions_broker_id_idx", "broker_id"),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    symbol_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
+    symbol_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
     )
-    broker_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("brokers.id", ondelete="RESTRICT"), nullable=False
+    broker_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("brokers.id", ondelete="RESTRICT"), nullable=False
     )
     broker: Mapped["Broker"] = relationship(foreign_keys=[broker_id])
     type: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -199,12 +211,12 @@ class Snapshot(Base):
         Index("snapshots_user_date_idx", "user_id", "snapshot_date"),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    symbol_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
+    symbol_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
     )
     snapshot_date: Mapped[str] = mapped_column(String(16), nullable=False)
     shares: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)

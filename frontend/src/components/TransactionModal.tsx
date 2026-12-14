@@ -15,7 +15,7 @@ import { translations, Language } from "@/i18n/translations";
 import type { BrokerDTO } from "@/types/api";
 
 export interface SymbolOption {
-  id: number;
+  id: string;
   ticker: string;
   nameFa: string;
   nameEn: string;
@@ -24,15 +24,15 @@ export interface SymbolOption {
 }
 
 export interface EditableTransaction {
-  id: number;
-  symbolId: number;
+  id: string;
+  symbolId: string;
   ticker: string;
   type: "buy" | "sell";
   priceToman: string;
   shares: string;
   jalaliDateEn: string;
   note: string;
-  brokerId: number | null;
+  brokerId: string | null;
 }
 
 interface TransactionModalProps {
@@ -42,12 +42,12 @@ interface TransactionModalProps {
   symbolsCatalog: SymbolOption[];
   brokers: BrokerDTO[];
   /** symbolId -> brokerIds used to buy that symbol (sells are restricted to these). */
-  buyBrokerIdsBySymbolId: Record<number, number[]>;
-  heldSharesBySymbolId: Record<number, string>;
+  buyBrokerIdsBySymbolId: Record<string, string[]>;
+  heldSharesBySymbolId: Record<string, string>;
   lang: Language;
   theme: "dark" | "light";
   editTx?: EditableTransaction | null;
-  defaultSymbolId?: number | null;
+  defaultSymbolId?: string | null;
   /** Uninvested cash budget; a buy costing more than this is blocked. */
   availableCashToman?: string | null;
 }
@@ -72,8 +72,8 @@ export function TransactionModal({
 
   const [txType, setTxType] = useState<"buy" | "sell">("buy");
   const [symbolQuery, setSymbolQuery] = useState("");
-  const [selectedSymbolId, setSelectedSymbolId] = useState<number>(
-    defaultSymbolId || symbolsCatalog[0]?.id || 1
+  const [selectedSymbolId, setSelectedSymbolId] = useState<string>(
+    defaultSymbolId || symbolsCatalog[0]?.id || ""
   );
   const [showSymbolDropdown, setShowSymbolDropdown] = useState(false);
   const [showBrokerDropdown, setShowBrokerDropdown] = useState(false);
@@ -83,7 +83,7 @@ export function TransactionModal({
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [selectedBrokerId, setSelectedBrokerId] = useState<number | null>(null);
+  const [selectedBrokerId, setSelectedBrokerId] = useState<string | null>(null);
   const [remoteSymbols, setRemoteSymbols] = useState<SymbolOption[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [symbolSort, setSymbolSort] = useState<"default" | "priceAsc">("default");

@@ -147,7 +147,7 @@ def _refresh_quotes(
 # ------------------------------------------------------------------ main service
 def get_user_portfolio_state(
     db: Session,
-    user_id: int,
+    user_id: str,
     options: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     options = options or {}
@@ -198,7 +198,7 @@ def get_user_portfolio_state(
 
     sym_by_id = {s.id: s for s in all_symbols}
 
-    txs_by_symbol: dict[int, list[Transaction]] = {}
+    txs_by_symbol: dict[str, list[Transaction]] = {}
     for tx in user_txs:
         txs_by_symbol.setdefault(tx.symbol_id, []).append(tx)
 
@@ -527,7 +527,7 @@ def get_user_portfolio_state(
 
 def record_daily_snapshot_for_user(
     db: Session,
-    user_id: int,
+    user_id: str,
     snapshot_date_str: Optional[str] = None,
 ) -> dict[str, Any]:
     """Idempotent daily snapshot job: one row per (userId, symbolId, snapshotDate)."""

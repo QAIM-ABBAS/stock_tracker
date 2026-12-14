@@ -12,7 +12,7 @@ from backend.app.services.calculator import (
 
 
 def tx(
-    tx_id: int,
+    tx_id: str,
     tx_type: str,
     price: str,
     shares: str,
@@ -79,10 +79,10 @@ class TestPortfolioCalculator(unittest.TestCase):
     def test_acceptance_scenario_full(self) -> None:
         # All fees are zero here, so fee-inclusive == legacy numbers.
         buy1 = calculate_buy_from_amount(Decimal("10000000"), Decimal("1503"))
-        tx1 = tx(1, "buy", "1503", str(buy1.shares), 1, leftover=str(buy1.leftover_cash_toman))
+        tx1 = tx("1", "buy", "1503", str(buy1.shares), 1, leftover=str(buy1.leftover_cash_toman))
 
         pos1 = calculate_position(
-            symbol_id=1,
+            symbol_id="1",
             ticker="فباهنر",
             transactions=[tx1],
             current_price_toman=Decimal("1468"),
@@ -95,9 +95,9 @@ class TestPortfolioCalculator(unittest.TestCase):
         )
         self.assertEqual(pct_rounded, Decimal("-2.33"))
 
-        tx2 = tx(2, "buy", "1400", "1000", 5)
+        tx2 = tx("2", "buy", "1400", "1000", 5)
         pos2 = calculate_position(
-            symbol_id=1,
+            symbol_id="1",
             ticker="فباهنر",
             transactions=[tx1, tx2],
             current_price_toman=Decimal("1468"),
@@ -110,9 +110,9 @@ class TestPortfolioCalculator(unittest.TestCase):
         )
         self.assertEqual(avg_rounded, Decimal("1489.54"))
 
-        tx3 = tx(3, "sell", "1600", "2000", 10)
+        tx3 = tx("3", "sell", "1600", "2000", 10)
         pos3 = calculate_position(
-            symbol_id=1,
+            symbol_id="1",
             ticker="فباهنر",
             transactions=[tx1, tx2, tx3],
             current_price_toman=Decimal("1600"),
@@ -125,11 +125,11 @@ class TestPortfolioCalculator(unittest.TestCase):
         self.assertEqual(realized_rounded, Decimal("220917.55"))
 
     def test_fees_reduce_realized_pl_and_increase_avg_cost(self) -> None:
-        tx1 = tx(1, "buy", "1500", "1000", 1)
-        tx2 = tx(2, "sell", "1600", "400", 5)
+        tx1 = tx("1", "buy", "1500", "1000", 1)
+        tx2 = tx("2", "sell", "1600", "400", 5)
 
         pos_no_fee = calculate_position(
-            symbol_id=1,
+            symbol_id="1",
             ticker="فولاد",
             transactions=[tx1, tx2],
             current_price_toman=Decimal("1600"),
@@ -141,10 +141,10 @@ class TestPortfolioCalculator(unittest.TestCase):
             sell_fee_pct=Decimal("0.003800"),
             sell_tax_pct=Decimal("0.005000"),
         )
-        tx1_fee = tx(1, "buy", "1500", "1000", 1, buy_fee="0.003712")
-        tx2_fee = tx(2, "sell", "1600", "400", 5, sell_fee="0.003800", sell_tax="0.005000")
+        tx1_fee = tx("1", "buy", "1500", "1000", 1, buy_fee="0.003712")
+        tx2_fee = tx("2", "sell", "1600", "400", 5, sell_fee="0.003800", sell_tax="0.005000")
         pos_fee = calculate_position(
-            symbol_id=1,
+            symbol_id="1",
             ticker="فولاد",
             transactions=[tx1_fee, tx2_fee],
             current_price_toman=Decimal("1600"),
@@ -156,11 +156,11 @@ class TestPortfolioCalculator(unittest.TestCase):
         self.assertTrue(pos_fee.with_fees.current_value_toman < pos_no_fee.with_fees.current_value_toman)
 
     def test_insufficient_shares_raises(self) -> None:
-        tx_buy = tx(1, "buy", "500", "100", 1)
-        tx_sell = tx(2, "sell", "550", "150", 2)
+        tx_buy = tx("1", "buy", "500", "100", 1)
+        tx_sell = tx("2", "sell", "550", "150", 2)
         with self.assertRaises(InsufficientSharesError):
             calculate_position(
-                symbol_id=1,
+                symbol_id="1",
                 ticker="فولاد",
                 transactions=[tx_buy, tx_sell],
                 current_price_toman=Decimal("550"),

@@ -13,7 +13,7 @@ interface StockDetailViewProps {
   position: EnrichedPositionDTO;
   lang: Language;
   theme: Theme;
-  onSelectSymbol: (symbolId: number) => void;
+  onSelectSymbol: (symbolId: string) => void;
 }
 
 /** Per-symbol view: position metrics, what-if simulator, lot history. */

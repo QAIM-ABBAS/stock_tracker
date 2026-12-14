@@ -15,7 +15,7 @@ interface DashboardChartsProps {
   positions: EnrichedPositionDTO[];
   /** Drives the per-stock price history card (chart 4). */
   selectedPosition: EnrichedPositionDTO | null;
-  onSelectSymbol: (symbolId: number) => void;
+  onSelectSymbol: (symbolId: string) => void;
 }
 
 /** The 2x2 chart grid: timeline, P/L per stock, allocation donut, price history. */

@@ -72,7 +72,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   }, [refresh]);
 
   const deleteTransaction = useCallback(
-    async (id: number) => {
+    async (id: string) => {
       const res = await sendJson<PortfolioApiResponse>(
         `/api/transactions?id=${id}`,
         "DELETE"
@@ -156,7 +156,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   );
 
   const updateBroker = useCallback(
-    async (id: number, input: BrokerInput) => {
+    async (id: string, input: BrokerInput) => {
       const res = await sendJson<PortfolioApiResponse>(
         `/api/brokers/${id}`,
         "PUT",
@@ -182,7 +182,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   );
 
   const deleteBroker = useCallback(
-    async (id: number) => {
+    async (id: string) => {
       const confirmed = window.confirm(
         lang === "fa" ? "حذف این کارگزاری؟" : "Delete this broker?"
       );
@@ -204,7 +204,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   );
 
   const setDefaultBroker = useCallback(
-    async (id: number) => {
+    async (id: string) => {
       const res = await sendJson<PortfolioApiResponse>(
         `/api/brokers/${id}`,
         "PUT",

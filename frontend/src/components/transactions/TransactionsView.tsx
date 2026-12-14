@@ -14,7 +14,7 @@ interface TransactionsViewProps {
   lang: Language;
   theme: Theme;
   onEditTransaction: (tx: EditableTransaction) => void;
-  onDeleteTransaction: (id: number) => Promise<boolean>;
+  onDeleteTransaction: (id: string) => Promise<boolean>;
 }
 
 /** Full transaction log with symbol/type filters, edit and delete actions. */

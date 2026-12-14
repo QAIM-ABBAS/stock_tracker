@@ -145,7 +145,7 @@ export function PortfolioTimelineChart({ data, lang, theme }: TimelineChartProps
 
 interface PlBarChartProps {
   data: Array<{
-    symbolId: number;
+    symbolId: string;
     ticker: string;
     nameFa: string;
     nameEn: string;
@@ -229,7 +229,7 @@ export function StockPlBarChart({ data, lang, theme }: PlBarChartProps) {
 
 interface AllocationChartProps {
   data: Array<{
-    symbolId: number;
+    symbolId: string;
     ticker: string;
     nameFa: string;
     nameEn: string;

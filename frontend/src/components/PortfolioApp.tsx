@@ -25,13 +25,13 @@ export function PortfolioApp() {
   const [lang, setLang] = useState<Language>("fa");
   const [theme, setTheme] = useState<Theme>("light");
   const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
-  const [selectedSymbolId, setSelectedSymbolId] = useState<number>(1);
+  const [selectedSymbolId, setSelectedSymbolId] = useState<string>("");
 
   // Modal & toast state
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [cashModalOpen, setCashModalOpen] = useState(false);
   const [editTx, setEditTx] = useState<EditableTransaction | null>(null);
-  const [txDefaultSymbolId, setTxDefaultSymbolId] = useState<number | null>(null);
+  const [txDefaultSymbolId, setTxDefaultSymbolId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const notify = useCallback((msg: string) => {
@@ -80,7 +80,7 @@ export function PortfolioApp() {
 
   // Held shares map for TransactionModal
   const heldSharesBySymbolId = useMemo(() => {
-    const map: Record<number, string> = {};
+    const map: Record<string, string> = {};
     portfolio?.positions.forEach((p) => {
       map[p.symbolId] = p.sharesHeld;
     });
@@ -89,7 +89,7 @@ export function PortfolioApp() {
 
   // symbolId -> brokerIds used to buy that symbol (sells are restricted to these).
   const buyBrokerIdsBySymbolId = useMemo(() => {
-    const map: Record<number, number[]> = {};
+    const map: Record<string, string[]> = {};
     portfolio?.transactions.forEach((tx) => {
       if (tx.type === "buy" && tx.brokerId != null) {
         (map[tx.symbolId] ??= []).push(tx.brokerId);

@@ -71,7 +71,7 @@ def create_transaction(
     user: User = Depends(require_user),
 ):
     body = body or {}
-    symbol_id = int(body.get("symbolId") or 0)
+    symbol_id = str(body.get("symbolId") or "").strip()
     tx_type = "sell" if body.get("type") == "sell" else "buy"
     price_raw = normalize_numeric_input(str(body.get("priceToman") or ""))
     shares_raw = normalize_numeric_input(str(body.get("shares") or ""))
@@ -84,7 +84,7 @@ def create_transaction(
             "انتخاب کارگزاری الزامی است. ابتدا یک کارگزاری اضافه کنید. / "
             "A broker is required to trade. Add a broker first.",
         )
-    broker_id = int(broker_id_raw)
+    broker_id = str(broker_id_raw).strip()
 
     if not symbol_id or not price_raw or Decimal(price_raw) <= 0:
         return error(
@@ -197,7 +197,8 @@ def create_transaction(
             transactions=[_record(tx) for tx in existing_txs]
             + [
                 TransactionRecord(
-                    id=999_999_999,
+                    # Sorts after every real UUID so the pending row is applied last.
+                    id="ffffffff-ffff-ffff-ffff-ffffffffffff",
                     type=tx_type,  # type: ignore[arg-type]
                     price_toman=Decimal(price_raw),
                     shares=final_shares,
@@ -271,7 +272,7 @@ def update_transaction(
     user: User = Depends(require_user),
 ):
     body = body or {}
-    tx_id = int(body.get("id") or 0)
+    tx_id = str(body.get("id") or "").strip()
     tx_type = "sell" if body.get("type") == "sell" else "buy"
     price_raw = normalize_numeric_input(str(body.get("priceToman") or ""))
     shares_raw = normalize_numeric_input(str(body.get("shares") or ""))
@@ -284,7 +285,7 @@ def update_transaction(
             "انتخاب کارگزاری الزامی است. ابتدا یک کارگزاری اضافه کنید. / "
             "A broker is required to trade. Add a broker first.",
         )
-    broker_id = int(broker_id_raw)
+    broker_id = str(broker_id_raw).strip()
 
     existing_tx = (
         db.execute(
@@ -474,7 +475,7 @@ def update_transaction(
 @router.delete("")
 def delete_transaction(
     request: Request,
-    id: int = 0,  # noqa: A002 - matches the query parameter name used by the UI
+    id: str = "",  # noqa: A002 - matches the query parameter name used by the UI
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):

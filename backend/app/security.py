@@ -30,7 +30,7 @@ _auth_attempts: dict[str, list[float]] = {}
 
 @dataclass(frozen=True)
 class JwtUserPayload:
-    user_id: int
+    user_id: str
     email: str
     username: str
     type: str  # "access" | "refresh"
@@ -89,7 +89,7 @@ def verify_jwt_token(token: str) -> Optional[JwtUserPayload]:
         return None
 
     user_id = payload.get("userId")
-    if not isinstance(user_id, int):
+    if not isinstance(user_id, str) or not user_id:
         return None
 
     return JwtUserPayload(
@@ -151,11 +151,11 @@ def clear_auth_cookies(response: Response) -> None:
 
 
 # ------------------------------------------------------------------------ lookup
-def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
+def get_user_by_id(db: Session, user_id: str) -> Optional[User]:
     return db.execute(select(User).where(User.id == user_id)).scalars().first()
 
 
-def get_or_create_user_settings(db: Session, user_id: int) -> UserSettings:
+def get_or_create_user_settings(db: Session, user_id: str) -> UserSettings:
     existing = (
         db.execute(select(UserSettings).where(UserSettings.user_id == user_id))
         .scalars()

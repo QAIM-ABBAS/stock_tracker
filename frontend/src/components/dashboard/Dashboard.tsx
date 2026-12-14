@@ -12,9 +12,9 @@ interface DashboardProps {
   theme: DashboardTheme;
   /** Position highlighted in the per-stock price history card. */
   selectedPosition: EnrichedPositionDTO | null;
-  onSelectSymbol: (symbolId: number) => void;
+  onSelectSymbol: (symbolId: string) => void;
   /** Jump to the stock detail / what-if view. */
-  onOpenStockDetail: (symbolId: number) => void;
+  onOpenStockDetail: (symbolId: string) => void;
   onOpenCashModal: () => void;
 }
 

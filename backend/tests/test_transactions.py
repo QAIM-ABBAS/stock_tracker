@@ -19,7 +19,7 @@ from sqlalchemy import select
 from backend.app.models import Symbol
 
 
-def _add_symbol(session_factory, ticker: str = "فولاد", price: str = "1500") -> int:
+def _add_symbol(session_factory, ticker: str = "فولاد", price: str = "1500") -> str:
     session = session_factory()
     try:
         sym = (
@@ -62,8 +62,8 @@ def _register(client) -> None:
     )
 
 
-def _create_broker(client, name: str, buy_fee: str = "0.003712") -> dict:
-    return client.post(
+def _create_broker(client, name: str, buy_fee: str = "0.003712") -> str:
+    res = client.post(
         "/api/brokers",
         json={
             "name": name,
@@ -73,6 +73,8 @@ def _create_broker(client, name: str, buy_fee: str = "0.003712") -> dict:
             "isDefault": False,
         },
     )
+    assert res.status_code == 200, res.json()
+    return res.json()["broker"]["id"]
 
 
 def _cash_balance(client) -> Decimal:
@@ -98,7 +100,7 @@ def test_broker_required_to_buy(client) -> None:
     assert "کارگزاری" in res.json()["error"] or "broker" in res.json()["error"].lower()
 
     # Add a broker and fund the wallet, then the buy succeeds.
-    _create_broker(client, "کارگزاری الف")
+    broker_id = _create_broker(client, "کارگزاری الف")
     client.post(
         "/api/portfolio",
         json={"action": "cash_adjust", "direction": "add", "amountToman": "1000000"},
@@ -108,7 +110,7 @@ def test_broker_required_to_buy(client) -> None:
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "brokerId": 1,
+            "brokerId": broker_id,
             "type": "buy",
             "priceToman": "1500",
             "shares": "100",
@@ -124,8 +126,8 @@ def test_broker_required_to_buy(client) -> None:
 def test_sell_restricted_to_buy_broker(client) -> None:
     _register(client)
     symbol_id = _add_symbol(client.session_factory)
-    _create_broker(client, "کارگزاری الف")
-    _create_broker(client, "کارگزاری ب")
+    broker_a = _create_broker(client, "کارگزاری الف")
+    broker_b = _create_broker(client, "کارگزاری ب")
     client.post(
         "/api/portfolio",
         json={"action": "cash_adjust", "direction": "add", "amountToman": "1000000"},
@@ -136,7 +138,7 @@ def test_sell_restricted_to_buy_broker(client) -> None:
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "brokerId": 1,
+            "brokerId": broker_a,
             "type": "buy",
             "priceToman": "1500",
             "shares": "100",
@@ -148,7 +150,7 @@ def test_sell_restricted_to_buy_broker(client) -> None:
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "brokerId": 2,
+            "brokerId": broker_b,
             "type": "sell",
             "priceToman": "1600",
             "shares": "50",
@@ -161,7 +163,7 @@ def test_sell_restricted_to_buy_broker(client) -> None:
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "brokerId": 1,
+            "brokerId": broker_a,
             "type": "sell",
             "priceToman": "1600",
             "shares": "50",
@@ -181,7 +183,7 @@ def test_sell_restricted_to_buy_broker(client) -> None:
 def test_delete_broker_used_by_transaction_is_blocked(client) -> None:
     _register(client)
     symbol_id = _add_symbol(client.session_factory)
-    _create_broker(client, "کارگزاری الف")
+    broker_id = _create_broker(client, "کارگزاری الف")
     client.post(
         "/api/portfolio",
         json={"action": "cash_adjust", "direction": "add", "amountToman": "1000000"},
@@ -190,12 +192,12 @@ def test_delete_broker_used_by_transaction_is_blocked(client) -> None:
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "brokerId": 1,
+            "brokerId": broker_id,
             "type": "buy",
             "priceToman": "1500",
             "shares": "100",
         },
     )
 
-    res = client.delete("/api/brokers/1")
+    res = client.delete(f"/api/brokers/{broker_id}")
     assert res.status_code == 400, res.json()

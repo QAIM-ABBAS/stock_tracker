@@ -8,7 +8,7 @@
 
 /** One row of `GET /api/portfolio` -> `positions`. */
 export interface EnrichedPositionDTO {
-  symbolId: number;
+  symbolId: string;
   ticker: string;
   nameFa: string;
   nameEn: string;
@@ -29,7 +29,7 @@ export interface EnrichedPositionDTO {
   totalLeftoverCashToman: string;
   withFees: PositionMetricsDTO;
   lotHistory: Array<{
-    transactionId?: number | string;
+    transactionId?: string;
     type: "buy" | "sell";
     date: string;
     jalaliDateFa: string;
@@ -71,7 +71,7 @@ export interface PositionMetricsDTO {
 
 /** One row of `GET /api/symbols` -> `symbols` / `GET /api/portfolio` -> `symbolsCatalog`. */
 export interface SymbolDTO {
-  id: number;
+  id: string;
   ticker: string;
   nameFa: string;
   nameEn: string;
@@ -86,7 +86,7 @@ export interface SymbolDTO {
 
 /** A user-created broker with custom fee and tax rates. */
 export interface BrokerDTO {
-  id: number;
+  id: string;
   name: string;
   buyFeePct: string;
   sellFeePct: string;
@@ -98,7 +98,7 @@ export interface BrokerDTO {
 /** Full `GET /api/portfolio` payload consumed by the dashboard. */
 export interface PortfolioApiResponse {
   user: {
-    id: number;
+    id: string;
     email: string;
     username: string;
     fullName: string;
@@ -121,7 +121,7 @@ export interface PortfolioApiResponse {
   summary: {
     withFees: PortfolioSummaryMetricsDTO;
     bestPerformer: {
-      symbolId: number;
+      symbolId: string;
       ticker: string;
       nameFa?: string;
       nameEn?: string;
@@ -129,7 +129,7 @@ export interface PortfolioApiResponse {
       unrealizedPlToman: string;
     } | null;
     worstPerformer: {
-      symbolId: number;
+      symbolId: string;
       ticker: string;
       nameFa?: string;
       nameEn?: string;
@@ -139,8 +139,8 @@ export interface PortfolioApiResponse {
   };
   positions: EnrichedPositionDTO[];
   transactions: Array<{
-    id: number;
-    symbolId: number;
+    id: string;
+    symbolId: string;
     ticker: string;
     nameFa: string;
     nameEn: string;
@@ -150,7 +150,7 @@ export interface PortfolioApiResponse {
     totalAmountToman: string;
     investedAmountInputToman?: string | null;
     leftoverCashToman: string;
-    brokerId: number | null;
+    brokerId: string | null;
     brokerName: string | null;
     date: string;
     jalaliDateFa: string;
@@ -167,7 +167,7 @@ export interface PortfolioApiResponse {
       netPlToman: number;
     }>;
     plByStock: Array<{
-      symbolId: number;
+      symbolId: string;
       ticker: string;
       nameFa: string;
       nameEn: string;
@@ -177,7 +177,7 @@ export interface PortfolioApiResponse {
       totalPlToman: number;
     }>;
     allocation: Array<{
-      symbolId: number;
+      symbolId: string;
       ticker: string;
       nameFa: string;
       nameEn: string;
