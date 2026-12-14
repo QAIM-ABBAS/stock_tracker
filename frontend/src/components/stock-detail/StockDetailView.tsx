@@ -1,73 +1,34 @@
 import { Language } from "@/i18n/translations";
-import type { EnrichedPositionDTO, PortfolioApiResponse } from "@/types/api";
+import type { EnrichedPositionDTO } from "@/types/api";
 import type { Theme } from "@/types/ui";
 import { PositionSummaryCard } from "./PositionSummaryCard";
-import { WhatIfSimulatorCard } from "./WhatIfSimulatorCard";
-import { LotHistoryCard } from "./LotHistoryCard";
 import { StockGrowthChart } from "./StockGrowthChart";
+import { LotHistoryCard } from "./LotHistoryCard";
 
 interface StockDetailViewProps {
-  portfolio: PortfolioApiResponse;
   /** The symbol currently opened in this view. */
   position: EnrichedPositionDTO;
   lang: Language;
   theme: Theme;
-  onSelectSymbol: (symbolId: string) => void;
 }
 
-/** Per-symbol view: position metrics, what-if simulator, lot history. */
+/** Per-symbol view: position metrics, price history chart, lot history. */
 export function StockDetailView({
-  portfolio,
   position,
   lang,
   theme,
-  onSelectSymbol,
 }: StockDetailViewProps) {
   return (
     <div className="space-y-6">
-      {/* Stock Selector Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 flex-wrap">
-          {portfolio.positions.map((pos) => (
-            <button
-              key={pos.symbolId}
-              type="button"
-              onClick={() => onSelectSymbol(pos.symbolId)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold border transition ${
-                pos.symbolId === position.symbolId
-                  ? "bg-emerald-600 border-emerald-500 text-white shadow-lg"
-                  : theme === "dark"
-                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              {pos.ticker} — {lang === "fa" ? pos.nameFa : pos.nameEn}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <PositionSummaryCard position={position} lang={lang} theme={theme} />
 
-      {/* What-If Simulator + Stock Price History Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <WhatIfSimulatorCard
-          position={position}
-          summary={portfolio.summary.withFees}
-          transactions={portfolio.transactions}
-          brokers={portfolio.brokers}
-          lang={lang}
-          theme={theme}
-        />
-
-        {/* Price History Chart with Buy/Sell Markers */}
-        <StockGrowthChart
-          symbolId={position.symbolId}
-          ticker={position.ticker}
-          lang={lang}
-          theme={theme}
-        />
-      </div>
+      {/* Price History Chart with Buy/Sell Markers */}
+      <StockGrowthChart
+        symbolId={position.symbolId}
+        ticker={position.ticker}
+        lang={lang}
+        theme={theme}
+      />
 
       <LotHistoryCard position={position} lang={lang} theme={theme} />
     </div>

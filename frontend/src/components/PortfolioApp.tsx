@@ -176,11 +176,9 @@ export function PortfolioApp() {
 
         {activeTab === "stock_detail" && selectedPosition && (
           <StockDetailView
-            portfolio={portfolio}
             position={selectedPosition}
             lang={lang}
             theme={theme}
-            onSelectSymbol={setSelectedSymbolId}
           />
         )}
 

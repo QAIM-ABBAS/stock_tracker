@@ -14,7 +14,6 @@ Full parity port of ``frontend/src/lib/calculator.ts``:
 - Per-transaction Iranian broker buy/sell fees and sell transfer tax
   (each transaction carries the fee rates of its broker)
 - Portfolio aggregation with best/worst performers
-- What-if hypothetical price simulation
 """
 
 from __future__ import annotations
@@ -167,14 +166,6 @@ class PortfolioResult:
     best_performer: Optional[PerformerSummary]
     worst_performer: Optional[PerformerSummary]
     positions: List[PositionResult] = field(default_factory=list)
-
-
-@dataclass(frozen=True)
-class WhatIfResult:
-    hypothetical_price_toman: Decimal
-    price_change_pct: Decimal
-    position: PositionResult
-    portfolio: PortfolioResult
 
 
 def rial_to_toman(rial_value: Decimal | int | str) -> Decimal:
@@ -460,50 +451,3 @@ def calculate_portfolio(
     )
 
 
-def simulate_what_if(
-    target_symbol_id: str,
-    hypothetical_price_toman: Decimal | int | str,
-    all_positions_input: List[dict],
-    fees: Optional[FeeSettings] = None,
-) -> WhatIfResult:
-    """Simulates the portfolio if one symbol reached ``hypothetical_price_toman``."""
-    hypo_price = _dec(hypothetical_price_toman)
-    if hypo_price <= ZERO:
-        raise ValueError("Hypothetical price must be greater than zero.")
-
-    simulated_target: Optional[PositionResult] = None
-    original_price = ZERO
-    recalculated: List[PositionResult] = []
-
-    for item in all_positions_input:
-        is_target = item.get("symbol_id") == target_symbol_id
-        if is_target:
-            original_price = _dec(item.get("current_price_toman"))
-        pos = calculate_position(
-            symbol_id=item["symbol_id"],
-            ticker=item["ticker"],
-            transactions=item["transactions"],
-            current_price_toman=hypo_price if is_target else item["current_price_toman"],
-            fees=fees or FeeSettings(),
-            name_fa=item.get("name_fa"),
-            name_en=item.get("name_en"),
-        )
-        if is_target:
-            simulated_target = pos
-        recalculated.append(pos)
-
-    if simulated_target is None:
-        raise ValueError("Target symbol not found in portfolio positions.")
-
-    change_pct = (
-        ((hypo_price - original_price) / original_price) * HUNDRED
-        if original_price > ZERO
-        else ZERO
-    )
-
-    return WhatIfResult(
-        hypothetical_price_toman=hypo_price,
-        price_change_pct=change_pct,
-        position=simulated_target,
-        portfolio=calculate_portfolio(recalculated),
-    )
