@@ -42,6 +42,7 @@ def _symbol_payload(symbol: Symbol) -> dict[str, Any]:
 def search_symbols(
     request: Request,
     q: str = "",
+    force: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
@@ -51,24 +52,40 @@ def search_symbols(
     if not query:
         return {"symbols": [_symbol_payload(sym) for sym in all_symbols]}
 
-    filtered = [
-        sym
-        for sym in all_symbols
-        if query in sym.ticker.lower()
-        or query in sym.name_fa.lower()
-        or query in sym.name_en.lower()
-    ]
-    if filtered:
-        return {"symbols": [_symbol_payload(sym) for sym in filtered]}
+    # Unless forced, return early from the local cache so a stale/similar
+    # cached match (e.g. "کنور" for query "نور") doesn't block a live lookup.
+    if not force:
+        filtered = [
+            sym
+            for sym in all_symbols
+            if query in sym.ticker.lower()
+            or query in sym.name_fa.lower()
+            or query in sym.name_en.lower()
+        ]
+        if filtered:
+            return {"symbols": [_symbol_payload(sym) for sym in filtered]}
 
     # Fall back to the live TSETMC instrument search and cache new symbols locally.
     remote_results = default_price_provider.search_symbols(query)
+
+    # Deduplicate remote results by ticker (TSETMC may return the same ticker
+    # with different insCodes) and skip symbols already cached locally.
+    seen_tickers: set[str] = set()
+    existing_tickers = {
+        s.lower()
+        for s in db.execute(select(Symbol.ticker)).scalars().all()
+    }
+    new_symbols = []
     for remote in remote_results:
         if not remote.ticker or not remote.tsetmc_ins_code:
             continue
+        key = remote.ticker.lower()
+        if key in seen_tickers or key in existing_tickers:
+            continue
+        seen_tickers.add(key)
         quote = default_price_provider.fetch_quote(remote.tsetmc_ins_code, remote.ticker)
         price = quote.last_trade_price_toman if quote else "1000"
-        db.add(
+        new_symbols.append(
             Symbol(
                 ticker=remote.ticker,
                 name_fa=remote.name_fa or remote.ticker,
@@ -81,6 +98,7 @@ def search_symbols(
                 prev_close_toman=price,
             )
         )
+    db.add_all(new_symbols)
     db.commit()
 
     updated = db.execute(select(Symbol)).scalars().all()

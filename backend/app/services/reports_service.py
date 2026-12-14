@@ -107,15 +107,12 @@ def generate_report(db: Session, user_id: int, symbol_id: int) -> Optional[dict[
     volume_fa = format_number(pos["volume"], "fa")
     change_fa = format_percent(pos["dailyChangePct"], "fa")
     shares_fa = format_number(pos["sharesHeld"], "fa")
-    avg_cost_no_fee_fa = format_toman(pos["withoutFees"]["avgCostToman"], "fa", 2)
-    avg_cost_with_fee_fa = format_toman(pos["withFees"]["avgCostToman"], "fa", 2)
-    total_cost_fa = format_toman(pos["withoutFees"]["totalCostToman"], "fa")
-    current_value_fa = format_toman(pos["withoutFees"]["currentValueToman"], "fa")
-    unrealized_fa = format_toman(pos["withoutFees"]["unrealizedPlToman"], "fa")
-    unrealized_pct_fa = format_percent(pos["withoutFees"]["unrealizedPlPct"], "fa")
-    unrealized_with_fee_fa = format_toman(pos["withFees"]["unrealizedPlToman"], "fa")
-    unrealized_pct_with_fee_fa = format_percent(pos["withFees"]["unrealizedPlPct"], "fa")
-    realized_fa = format_toman(pos["withoutFees"]["realizedPlToman"], "fa")
+    avg_cost_fa = format_toman(pos["withFees"]["avgCostToman"], "fa", 2)
+    total_cost_fa = format_toman(pos["withFees"]["totalCostToman"], "fa")
+    current_value_fa = format_toman(pos["withFees"]["currentValueToman"], "fa")
+    unrealized_fa = format_toman(pos["withFees"]["unrealizedPlToman"], "fa")
+    unrealized_pct_fa = format_percent(pos["withFees"]["unrealizedPlPct"], "fa")
+    realized_fa = format_toman(pos["withFees"]["realizedPlToman"], "fa")
 
     target = pos["target"]
     support_level = target["stopPriceToman"] or str(
@@ -163,7 +160,7 @@ def generate_report(db: Session, user_id: int, symbol_id: int) -> Optional[dict[
             "range": (
                 f"سناریوی رنج (تراکمی): نوسان تعادلی قیمت در محدوده کف و سقف اخیر "
                 f"({low_fa} تا {high_fa} تومان) و میانگین تمام‌شده کاربر "
-                f"({avg_cost_no_fee_fa} تومان)."
+                f"({avg_cost_fa} تومان)."
             ),
             "bear": (
                 f"سناریوی نزولی: در صورت از دست رفتن کف روزانه ({low_fa} تومان)، سطح "
@@ -172,13 +169,10 @@ def generate_report(db: Session, user_id: int, symbol_id: int) -> Optional[dict[
             ),
         },
         "plSummary": (
-            f"تعداد سهام موجود: {shares_fa} سهم | میانگین خرید بدون کارمزد: "
-            f"{avg_cost_no_fee_fa} تومان (با کارمزد: {avg_cost_with_fee_fa} تومان) | "
-            f"بهای تمام‌شده: {total_cost_fa} تومان | ارزش روز: {current_value_fa} تومان | "
-            f"سود/زیان تحقق‌نیافته بدون کارمزد: {unrealized_fa} تومان ({unrealized_pct_fa}) | "
-            f"سود/زیان با احتساب کارمزد و مالیات: {unrealized_with_fee_fa} تومان "
-            f"({unrealized_pct_with_fee_fa}) | سود تحقق‌یافته از فروش‌های قبلی: "
-            f"{realized_fa} تومان."
+            f"تعداد سهام موجود: {shares_fa} سهم | میانگین خرید (با احتساب کارمزد): "
+            f"{avg_cost_fa} تومان | بهای تمام‌شده: {total_cost_fa} تومان | ارزش روز: "
+            f"{current_value_fa} تومان | سود/زیان تحقق‌نیافته: {unrealized_fa} تومان "
+            f"({unrealized_pct_fa}) | سود تحقق‌یافته از فروش‌های قبلی: {realized_fa} تومان."
         ),
         "riskPlan": (
             "برنامه مدیریت ریسک تحلیلی: سطح هدف تحلیلی: "
@@ -199,14 +193,12 @@ def generate_report(db: Session, user_id: int, symbol_id: int) -> Optional[dict[
         f"Daily Change: {pos['dailyChangePct']}%, High: {pos['highToman']}, Low: {pos['lowToman']}, "
         f"Volume: {pos['volume']}.\n"
         f"User Position: {pos['sharesHeld']} shares, Avg Cost (no fee): "
-        f"{pos['withoutFees']['avgCostToman']} Toman, Total Cost: "
-        f"{pos['withoutFees']['totalCostToman']} Toman, Current Value: "
-        f"{pos['withoutFees']['currentValueToman']} Toman, Unrealized P/L (no fee): "
-        f"{pos['withoutFees']['unrealizedPlToman']} Toman "
-        f"({pos['withoutFees']['unrealizedPlPct']}%), Unrealized P/L (with fees): "
+        f"{pos['withFees']['avgCostToman']} Toman, Total Cost: "
+        f"{pos['withFees']['totalCostToman']} Toman, Current Value: "
+        f"{pos['withFees']['currentValueToman']} Toman, Unrealized P/L: "
         f"{pos['withFees']['unrealizedPlToman']} Toman "
         f"({pos['withFees']['unrealizedPlPct']}%), Realized P/L: "
-        f"{pos['withoutFees']['realizedPlToman']} Toman.\n"
+        f"{pos['withFees']['realizedPlToman']} Toman.\n"
         f"Analytical Target: {target['targetPriceToman'] or 'None'}, "
         f"Analytical Stop: {target['stopPriceToman'] or 'None'}.\n"
         "Rules:\n"

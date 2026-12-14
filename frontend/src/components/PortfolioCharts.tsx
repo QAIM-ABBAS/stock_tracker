@@ -247,10 +247,15 @@ export function PortfolioAllocationDonut({
 }: AllocationChartProps) {
   const t = translations[lang];
   const isDark = theme === "dark";
+  const totalValue = data.reduce((sum, item) => sum + item.valueToman, 0);
 
   return (
-    <div className="h-72 w-full flex flex-col sm:flex-row items-center gap-4" dir="ltr">
-      <div className="h-56 w-full sm:w-3/5">
+    <div
+      className="w-full h-auto sm:h-72 flex flex-col sm:flex-row items-center gap-4 min-w-0"
+      dir="ltr" // layout LTR: donut left, list right
+    >
+      {/* Donut — left */}
+      <div className="h-56 w-full sm:w-3/5 flex items-center justify-center min-w-0 shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -259,8 +264,8 @@ export function PortfolioAllocationDonut({
               nameKey="ticker"
               cx="50%"
               cy="50%"
-              innerRadius={55}
-              outerRadius={82}
+              innerRadius={60}
+              outerRadius={85}
               paddingAngle={3}
             >
               {data.map((_, index) => (
@@ -298,34 +303,59 @@ export function PortfolioAllocationDonut({
         </ResponsiveContainer>
       </div>
 
+      {/* List — right of donut */}
       <div
-        className="w-full sm:w-2/5 space-y-2 text-xs"
-        dir={lang === "fa" ? "rtl" : "ltr"}
+        className="w-full sm:w-2/5 h-[250px] flex flex-col min-w-0 min-h-0"
+        dir={"rtl"}
       >
-        {data.map((item, idx) => (
-          <div
-            key={item.symbolId}
-            className="flex items-center justify-between gap-2 py-1 border-b border-slate-700/30"
-          >
-            <div className="flex items-center gap-2">
-              <span
-                className="w-3 h-3 rounded-full shrink-0"
-                style={{
-                  backgroundColor:
-                    ALLOCATION_COLORS[idx % ALLOCATION_COLORS.length],
-                }}
-              />
-              <span className="font-semibold">{item.ticker}</span>
+        <div className="flex items-center justify-between mb-1 px-1 text-[10px] font-bold opacity-70 uppercase tracking-wider shrink-0">
+          <span>{lang === "fa" ? "وزن" : "Weight"}</span>
+          <span>{lang === "fa" ? "نماد" : "Symbol"}</span>
+        </div>
+
+        {/* Scrollable rows — scrollbar hidden, bottom clips last row */}
+        <div
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-1 space-y-1.5 text-xs min-w-0
+            [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+          dir={"rtl"}
+        >
+          {data.map((item, idx) => (
+            <div
+              key={item.symbolId}
+              className="flex items-center justify-between gap-2 px-1 py-1.5 rounded-lg hover:bg-slate-800/30 transition border border-transparent min-w-0"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-3 h-3 rounded-full shrink-0"
+                  style={{
+                    backgroundColor:
+                      ALLOCATION_COLORS[idx % ALLOCATION_COLORS.length],
+                  }}
+                />
+                <span className="font-semibold overflow-hidden whitespace-nowrap overflow-ellipsis min-w-0">
+                  {lang === "fa" ? item.nameFa : item.nameEn}
+                </span>
+              </div>
+              <span className="font-mono tabular-nums opacity-90 w-14 text-right shrink-0">
+                {formatPercent(item.weightPct, lang, 1, false)}
+              </span>
             </div>
-            <span className="font-mono tabular-nums opacity-90">
-              {formatPercent(item.weightPct, lang, 1, false)}
+          ))}
+        </div>
+
+        {data.length > 0 && (
+          <div className="mt-2 pt-2 border-t border-slate-700/30 flex items-center justify-between px-1 text-[10px] font-bold opacity-80 shrink-0">
+            <span>{lang === "fa" ? "کل ارزش" : "Total Value"}</span>
+            <span className="font-mono tabular-nums text-right shrink-0">
+              {formatToman(totalValue, lang, 0)} {t.toman}
             </span>
           </div>
-        ))}
+        )}
       </div>
     </div>
   );
 }
+
 
 interface StockPriceHistoryChartProps {
   data: Array<{

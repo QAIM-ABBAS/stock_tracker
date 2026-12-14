@@ -59,21 +59,6 @@ class UserSettings(Base):
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True
     )
-    buy_fee_pct: Mapped[Decimal] = mapped_column(
-        Numeric(10, 6), nullable=False, default=Decimal("0.003712"),
-        server_default=text("0.003712"),
-    )
-    sell_fee_pct: Mapped[Decimal] = mapped_column(
-        Numeric(10, 6), nullable=False, default=Decimal("0.003800"),
-        server_default=text("0.003800"),
-    )
-    sell_tax_pct: Mapped[Decimal] = mapped_column(
-        Numeric(10, 6), nullable=False, default=Decimal("0.005000"),
-        server_default=text("0.005000"),
-    )
-    show_with_fees: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("false")
-    )
     language: Mapped[str] = mapped_column(
         Text, nullable=False, default="fa", server_default=text("'fa'")
     )
@@ -207,10 +192,10 @@ class Transaction(Base):
     symbol_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
     )
-    broker_id: Mapped[Optional[int]] = mapped_column(
-        Integer, ForeignKey("brokers.id", ondelete="SET NULL"), nullable=True
+    broker_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("brokers.id", ondelete="RESTRICT"), nullable=False
     )
-    broker: Mapped[Optional["Broker"]] = relationship(foreign_keys=[broker_id])
+    broker: Mapped["Broker"] = relationship(foreign_keys=[broker_id])
     type: Mapped[str] = mapped_column(String(16), nullable=False)
     price_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
     shares: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)

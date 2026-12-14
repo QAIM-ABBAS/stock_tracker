@@ -37,7 +37,6 @@ export interface EnrichedPositionDTO {
     rationale: string | null;
     alertStatus: "target_crossed" | "stop_crossed" | "normal";
   };
-  withoutFees: PositionMetricsDTO;
   withFees: PositionMetricsDTO;
   lotHistory: Array<{
     transactionId?: number | string;
@@ -50,10 +49,8 @@ export interface EnrichedPositionDTO {
     lotValueToman: string;
     feeToman: string;
     sharesAfter: string;
-    avgCostAfterNoFee: string;
-    avgCostAfterWithFee: string;
-    realizedPlNoFeeToman: string;
-    realizedPlWithFeeToman: string;
+    avgCostAfter: string;
+    realizedPl: string;
     leftoverCashToman: string;
     note?: string | null;
   }>;
@@ -122,10 +119,6 @@ export interface PortfolioApiResponse {
     statusLabelKey: "marketOpen" | "marketClosedLastSession";
   };
   settings: {
-    buyFeePct: string;
-    sellFeePct: string;
-    sellTaxPct: string;
-    showWithFees: boolean;
     language: "fa" | "en";
     theme: "dark" | "light";
     marketDays: string;
@@ -138,7 +131,6 @@ export interface PortfolioApiResponse {
     balanceToman: string;
   };
   summary: {
-    withoutFees: PortfolioSummaryMetricsDTO;
     withFees: PortfolioSummaryMetricsDTO;
     bestPerformer: {
       symbolId: number;

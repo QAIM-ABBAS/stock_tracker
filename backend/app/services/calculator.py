@@ -1,12 +1,18 @@
 """Position and Portfolio P/L calculation engine (Decimal-only).
 
+All pricing is fee-inclusive: every buy applies its broker's buy commission and
+every sell applies its broker's sell commission plus the statutory sell transfer
+tax. There is no ``without_fees`` mode anymore.
+
 Full parity port of ``frontend/src/lib/calculator.ts``:
 
 - Single-point Rial to Toman division (``rial_to_toman``)
-- Amount-based buy conversion (``shares = floor(amount / price)``, ``leftover = amount - cost``)
-- Weighted-average buy price across multiple buy lots
-- Average-cost method for sell realization
-- Configurable Iranian broker buy/sell fees and sell transfer tax
+- Amount-based buy conversion (``shares = floor(amount / (price * (1 + buy_fee)))``
+  so that ``cost_with_fees`` never exceeds the invested budget)
+- Weighted-average buy price across multiple buy lots (fee-inclusive)
+- Average-cost method for sell realization (fee-inclusive)
+- Per-transaction Iranian broker buy/sell fees and sell transfer tax
+  (each transaction carries the fee rates of its broker)
 - Portfolio aggregation with best/worst performers
 - What-if hypothetical price simulation
 """
@@ -44,7 +50,7 @@ class InsufficientSharesError(ValueError):
 
 @dataclass(frozen=True)
 class FeeSettings:
-    """User-editable Iranian broker fee and tax rates."""
+    """Broker fee and tax rates applied to a position's transactions."""
 
     buy_fee_pct: Decimal = Decimal("0.003712")   # 0.3712% default equity buy fee
     sell_fee_pct: Decimal = Decimal("0.003800")  # 0.38% default equity broker sell fee
@@ -54,10 +60,19 @@ class FeeSettings:
     def total_exit_rate(self) -> Decimal:
         return self.sell_fee_pct + self.sell_tax_pct
 
+    @property
+    def buy_gross_rate(self) -> Decimal:
+        return ONE + self.buy_fee_pct
+
 
 @dataclass(frozen=True)
 class TransactionRecord:
-    """Immutable transaction record from the user's transaction log."""
+    """Immutable transaction record from the user's transaction log.
+
+    Every transaction must carry a broker, so ``buy_fee_pct``/``sell_fee_pct``/
+    ``sell_tax_pct`` are always populated from the transaction's broker and take
+    precedence over the global ``FeeSettings`` passed to ``calculate_position``.
+    """
 
     type: Literal["buy", "sell"]
     price_toman: Decimal
@@ -67,8 +82,6 @@ class TransactionRecord:
     invested_amount_input_toman: Optional[Decimal] = None
     leftover_cash_toman: Decimal = Decimal("0")
     note: Optional[str] = None
-    # Optional per-transaction broker fee overrides. When set, these take precedence
-    # over the global FeeSettings passed to calculate_position.
     buy_fee_pct: Optional[Decimal] = None
     sell_fee_pct: Optional[Decimal] = None
     sell_tax_pct: Optional[Decimal] = None
@@ -76,7 +89,7 @@ class TransactionRecord:
 
 @dataclass(frozen=True)
 class BuyFromAmountResult:
-    """Result of computing share count and leftover cash from an invested Toman budget."""
+    """Result of computing share count and leftover cash from a Toman budget."""
 
     invested_amount_toman: Decimal
     buy_price_toman: Decimal
@@ -89,7 +102,7 @@ class BuyFromAmountResult:
 
 @dataclass(frozen=True)
 class MetricSet:
-    """P/L metrics either excluding or including broker fees and tax."""
+    """Fee-inclusive P/L metrics for a position or portfolio."""
 
     avg_cost_toman: Decimal
     total_cost_toman: Decimal
@@ -113,10 +126,8 @@ class LotAuditEntry:
     lot_value_toman: str
     fee_toman: str
     shares_after: str
-    avg_cost_after_no_fee: str
-    avg_cost_after_with_fee: str
-    realized_pl_no_fee_toman: str
-    realized_pl_with_fee_toman: str
+    avg_cost_after: str
+    realized_pl: str
     leftover_cash_toman: str
     transaction_id: Optional[int] = None
     note: Optional[str] = None
@@ -124,14 +135,13 @@ class LotAuditEntry:
 
 @dataclass(frozen=True)
 class PositionResult:
-    """Calculated position state for a single stock symbol."""
+    """Calculated position state for a single stock symbol (fees included)."""
 
     symbol_id: int
     ticker: str
     shares_held: Decimal
     current_price_toman: Decimal
     total_leftover_cash_toman: Decimal
-    without_fees: MetricSet
     with_fees: MetricSet
     name_fa: Optional[str] = None
     name_en: Optional[str] = None
@@ -151,9 +161,8 @@ class PerformerSummary:
 
 @dataclass(frozen=True)
 class PortfolioResult:
-    """Aggregated portfolio summary across all user positions."""
+    """Aggregated portfolio summary across all user positions (fees included)."""
 
-    without_fees: MetricSet
     with_fees: MetricSet
     best_performer: Optional[PerformerSummary]
     worst_performer: Optional[PerformerSummary]
@@ -201,7 +210,8 @@ def calculate_buy_from_amount(
     fees: FeeSettings = FeeSettings(ZERO, ZERO, ZERO),
 ) -> BuyFromAmountResult:
     """
-    Calculates integer shares = floor(amount / price), exact cost, and leftover cash.
+    Calculates integer shares so that ``cost_with_fees`` never exceeds the budget:
+    ``shares = floor(amount / (price * (1 + buy_fee)))``.
     """
     amount = _dec(invested_amount_toman)
     price = _dec(buy_price_toman)
@@ -210,11 +220,14 @@ def calculate_buy_from_amount(
     if amount < ZERO:
         raise ValueError("Invested amount cannot be negative.")
 
-    shares = (amount / price).to_integral_value(rounding=ROUND_FLOOR)
+    buy_fee_rate = fees.buy_fee_pct
+    shares = (amount / (price * (ONE + buy_fee_rate))).to_integral_value(
+        rounding=ROUND_FLOOR
+    )
     cost_no_fee = shares * price
-    leftover = amount - cost_no_fee
-    buy_fee = cost_no_fee * fees.buy_fee_pct
+    buy_fee = cost_no_fee * buy_fee_rate
     cost_with_fee = cost_no_fee + buy_fee
+    leftover = amount - cost_with_fee
 
     return BuyFromAmountResult(
         invested_amount_toman=amount,
@@ -238,7 +251,8 @@ def calculate_position(
 ) -> PositionResult:
     """
     Recomputes a stock position from the transaction log using weighted-average buy cost
-    and the average-cost method for sells.
+    and the average-cost method for sells. All values are fee-inclusive using each
+    transaction's broker rates (falling back to ``fees`` for the current-value exit rate).
     """
     sorted_txs = sorted(
         transactions,
@@ -246,14 +260,10 @@ def calculate_position(
     )
 
     shares_held = ZERO
-    total_cost_no_fee = ZERO
-    total_cost_with_fee = ZERO
-    realized_no_fee = ZERO
-    realized_with_fee = ZERO
-    sold_cost_no_fee = ZERO
-    sold_cost_with_fee = ZERO
-    total_buy_capital_no_fee = ZERO
-    total_buy_capital_with_fee = ZERO
+    total_cost = ZERO
+    realized = ZERO
+    sold_cost = ZERO
+    total_buy_capital = ZERO
     total_leftover = ZERO
 
     lot_history: List[LotAuditEntry] = []
@@ -280,14 +290,11 @@ def calculate_position(
             cost_with_fee = raw_cost + buy_fee
 
             shares_held += tx_shares
-            total_cost_no_fee += raw_cost
-            total_cost_with_fee += cost_with_fee
-            total_buy_capital_no_fee += raw_cost
-            total_buy_capital_with_fee += cost_with_fee
+            total_cost += cost_with_fee
+            total_buy_capital += cost_with_fee
             total_leftover += leftover
 
-            avg_no_fee = total_cost_no_fee / shares_held if shares_held > ZERO else ZERO
-            avg_with_fee = total_cost_with_fee / shares_held if shares_held > ZERO else ZERO
+            avg_with_fee = total_cost / shares_held if shares_held > ZERO else ZERO
 
             lot_history.append(
                 LotAuditEntry(
@@ -299,10 +306,8 @@ def calculate_position(
                     lot_value_toman=str(raw_cost),
                     fee_toman=str(buy_fee),
                     shares_after=str(shares_held),
-                    avg_cost_after_no_fee=str(avg_no_fee),
-                    avg_cost_after_with_fee=str(avg_with_fee),
-                    realized_pl_no_fee_toman="0",
-                    realized_pl_with_fee_toman="0",
+                    avg_cost_after=str(avg_with_fee),
+                    realized_pl="0",
                     leftover_cash_toman=str(leftover),
                     note=tx.note,
                 )
@@ -311,36 +316,26 @@ def calculate_position(
             if tx_shares > shares_held:
                 raise InsufficientSharesError(tx_shares, shares_held, ticker)
 
-            avg_before_no_fee = total_cost_no_fee / shares_held
-            avg_before_with_fee = total_cost_with_fee / shares_held
+            avg_before = total_cost / shares_held
 
-            cost_sold_no_fee = tx_shares * avg_before_no_fee
-            cost_sold_with_fee = tx_shares * avg_before_with_fee
+            cost_sold = tx_shares * avg_before
 
             gross_proceeds = tx_shares * tx_price
             exit_fee = gross_proceeds * tx_total_exit_rate
             net_proceeds = gross_proceeds - exit_fee
 
-            lot_realized_no_fee = gross_proceeds - cost_sold_no_fee
-            lot_realized_with_fee = net_proceeds - cost_sold_with_fee
+            lot_realized = net_proceeds - cost_sold
 
             shares_held -= tx_shares
             if shares_held == ZERO:
-                total_cost_no_fee = ZERO
-                total_cost_with_fee = ZERO
+                total_cost = ZERO
             else:
-                total_cost_no_fee -= cost_sold_no_fee
-                total_cost_with_fee -= cost_sold_with_fee
+                total_cost -= cost_sold
 
-            realized_no_fee += lot_realized_no_fee
-            realized_with_fee += lot_realized_with_fee
-            sold_cost_no_fee += cost_sold_no_fee
-            sold_cost_with_fee += cost_sold_with_fee
+            realized += lot_realized
+            sold_cost += cost_sold
 
-            avg_no_fee_after = total_cost_no_fee / shares_held if shares_held > ZERO else ZERO
-            avg_with_fee_after = (
-                total_cost_with_fee / shares_held if shares_held > ZERO else ZERO
-            )
+            avg_after = total_cost / shares_held if shares_held > ZERO else ZERO
 
             lot_history.append(
                 LotAuditEntry(
@@ -352,10 +347,8 @@ def calculate_position(
                     lot_value_toman=str(gross_proceeds),
                     fee_toman=str(exit_fee),
                     shares_after=str(shares_held),
-                    avg_cost_after_no_fee=str(avg_no_fee_after),
-                    avg_cost_after_with_fee=str(avg_with_fee_after),
-                    realized_pl_no_fee_toman=str(lot_realized_no_fee),
-                    realized_pl_with_fee_toman=str(lot_realized_with_fee),
+                    avg_cost_after=str(avg_after),
+                    realized_pl=str(lot_realized),
                     leftover_cash_toman="0",
                     note=tx.note,
                 )
@@ -365,41 +358,20 @@ def calculate_position(
     gross_val = shares_held * cur_price
     net_val = gross_val * (ONE - fees.total_exit_rate)
 
-    avg_cost_no_fee = total_cost_no_fee / shares_held if shares_held > ZERO else ZERO
-    avg_cost_with_fee = total_cost_with_fee / shares_held if shares_held > ZERO else ZERO
+    avg_cost = total_cost / shares_held if shares_held > ZERO else ZERO
 
-    unrealized_no_fee = gross_val - total_cost_no_fee if shares_held > ZERO else ZERO
-    unrealized_pct_no_fee = (
-        (unrealized_no_fee / total_cost_no_fee) * HUNDRED if total_cost_no_fee > ZERO else ZERO
-    )
-
-    unrealized_with_fee = net_val - total_cost_with_fee if shares_held > ZERO else ZERO
-    unrealized_pct_with_fee = (
-        (unrealized_with_fee / total_cost_with_fee) * HUNDRED
-        if total_cost_with_fee > ZERO
-        else ZERO
+    unrealized = net_val - total_cost if shares_held > ZERO else ZERO
+    unrealized_pct = (
+        (unrealized / total_cost) * HUNDRED if total_cost > ZERO else ZERO
     )
 
-    realized_pct_no_fee = (
-        (realized_no_fee / sold_cost_no_fee) * HUNDRED if sold_cost_no_fee > ZERO else ZERO
-    )
-    realized_pct_with_fee = (
-        (realized_with_fee / sold_cost_with_fee) * HUNDRED
-        if sold_cost_with_fee > ZERO
-        else ZERO
+    realized_pct = (
+        (realized / sold_cost) * HUNDRED if sold_cost > ZERO else ZERO
     )
 
-    total_pl_no_fee = unrealized_no_fee + realized_no_fee
-    denom_no_fee = total_cost_no_fee if total_cost_no_fee > ZERO else total_buy_capital_no_fee
-    total_pl_pct_no_fee = (total_pl_no_fee / denom_no_fee) * HUNDRED if denom_no_fee > ZERO else ZERO
-
-    total_pl_with_fee = unrealized_with_fee + realized_with_fee
-    denom_with_fee = (
-        total_cost_with_fee if total_cost_with_fee > ZERO else total_buy_capital_with_fee
-    )
-    total_pl_pct_with_fee = (
-        (total_pl_with_fee / denom_with_fee) * HUNDRED if denom_with_fee > ZERO else ZERO
-    )
+    total_pl = unrealized + realized
+    denom = total_cost if total_cost > ZERO else total_buy_capital
+    total_pl_pct = (total_pl / denom) * HUNDRED if denom > ZERO else ZERO
 
     return PositionResult(
         symbol_id=symbol_id,
@@ -410,27 +382,16 @@ def calculate_position(
         current_price_toman=cur_price,
         gross_current_value_toman=gross_val,
         total_leftover_cash_toman=total_leftover,
-        without_fees=MetricSet(
-            avg_cost_toman=avg_cost_no_fee,
-            total_cost_toman=total_cost_no_fee,
-            current_value_toman=gross_val,
-            unrealized_pl_toman=unrealized_no_fee,
-            unrealized_pl_pct=unrealized_pct_no_fee,
-            realized_pl_toman=realized_no_fee,
-            realized_pl_pct=realized_pct_no_fee,
-            total_pl_toman=total_pl_no_fee,
-            total_pl_pct=total_pl_pct_no_fee,
-        ),
         with_fees=MetricSet(
-            avg_cost_toman=avg_cost_with_fee,
-            total_cost_toman=total_cost_with_fee,
+            avg_cost_toman=avg_cost,
+            total_cost_toman=total_cost,
             current_value_toman=net_val,
-            unrealized_pl_toman=unrealized_with_fee,
-            unrealized_pl_pct=unrealized_pct_with_fee,
-            realized_pl_toman=realized_with_fee,
-            realized_pl_pct=realized_pct_with_fee,
-            total_pl_toman=total_pl_with_fee,
-            total_pl_pct=total_pl_pct_with_fee,
+            unrealized_pl_toman=unrealized,
+            unrealized_pl_pct=unrealized_pct,
+            realized_pl_toman=realized,
+            realized_pl_pct=realized_pct,
+            total_pl_toman=total_pl,
+            total_pl_pct=total_pl_pct,
         ),
         lot_history=lot_history,
     )
@@ -438,44 +399,25 @@ def calculate_position(
 
 def calculate_portfolio(
     positions: List[PositionResult],
-    use_fees_for_ranking: bool = False,
 ) -> PortfolioResult:
-    """Aggregates positions into a portfolio summary with best/worst performers."""
-    invested_no_fee = ZERO
-    value_no_fee = ZERO
-    unrealized_no_fee = ZERO
-    realized_no_fee = ZERO
-
-    invested_with_fee = ZERO
-    value_with_fee = ZERO
-    unrealized_with_fee = ZERO
-    realized_with_fee = ZERO
+    """Aggregates positions into a fee-inclusive portfolio summary with best/worst performers."""
+    invested = ZERO
+    value = ZERO
+    unrealized = ZERO
+    realized = ZERO
 
     for pos in positions:
-        invested_no_fee += pos.without_fees.total_cost_toman
-        value_no_fee += pos.without_fees.current_value_toman
-        unrealized_no_fee += pos.without_fees.unrealized_pl_toman
-        realized_no_fee += pos.without_fees.realized_pl_toman
+        invested += pos.with_fees.total_cost_toman
+        value += pos.with_fees.current_value_toman
+        unrealized += pos.with_fees.unrealized_pl_toman
+        realized += pos.with_fees.realized_pl_toman
 
-        invested_with_fee += pos.with_fees.total_cost_toman
-        value_with_fee += pos.with_fees.current_value_toman
-        unrealized_with_fee += pos.with_fees.unrealized_pl_toman
-        realized_with_fee += pos.with_fees.realized_pl_toman
-
-    unrealized_pct_no_fee = (
-        (unrealized_no_fee / invested_no_fee) * HUNDRED if invested_no_fee > ZERO else ZERO
+    unrealized_pct = (
+        (unrealized / invested) * HUNDRED if invested > ZERO else ZERO
     )
-    total_pl_no_fee = unrealized_no_fee + realized_no_fee
-    total_pl_pct_no_fee = (
-        (total_pl_no_fee / invested_no_fee) * HUNDRED if invested_no_fee > ZERO else ZERO
-    )
-
-    unrealized_pct_with_fee = (
-        (unrealized_with_fee / invested_with_fee) * HUNDRED if invested_with_fee > ZERO else ZERO
-    )
-    total_pl_with_fee = unrealized_with_fee + realized_with_fee
-    total_pl_pct_with_fee = (
-        (total_pl_with_fee / invested_with_fee) * HUNDRED if invested_with_fee > ZERO else ZERO
+    total_pl = unrealized + realized
+    total_pl_pct = (
+        (total_pl / invested) * HUNDRED if invested > ZERO else ZERO
     )
 
     active = [p for p in positions if p.shares_held > ZERO]
@@ -483,18 +425,11 @@ def calculate_portfolio(
     worst_performer: Optional[PerformerSummary] = None
 
     if active:
-        def pct_of(pos: PositionResult) -> Decimal:
-            return (
-                pos.with_fees.unrealized_pl_pct
-                if use_fees_for_ranking
-                else pos.without_fees.unrealized_pl_pct
-            )
-
-        ordered = sorted(active, key=pct_of, reverse=True)
+        ordered = sorted(active, key=lambda p: p.with_fees.unrealized_pl_pct, reverse=True)
         best, worst = ordered[0], ordered[-1]
 
         def summary(pos: PositionResult) -> PerformerSummary:
-            metrics = pos.with_fees if use_fees_for_ranking else pos.without_fees
+            metrics = pos.with_fees
             return PerformerSummary(
                 symbol_id=pos.symbol_id,
                 ticker=pos.ticker,
@@ -508,27 +443,16 @@ def calculate_portfolio(
         worst_performer = summary(worst)
 
     return PortfolioResult(
-        without_fees=MetricSet(
-            avg_cost_toman=ZERO,
-            total_cost_toman=invested_no_fee,
-            current_value_toman=value_no_fee,
-            unrealized_pl_toman=unrealized_no_fee,
-            unrealized_pl_pct=unrealized_pct_no_fee,
-            realized_pl_toman=realized_no_fee,
-            realized_pl_pct=ZERO,
-            total_pl_toman=total_pl_no_fee,
-            total_pl_pct=total_pl_pct_no_fee,
-        ),
         with_fees=MetricSet(
             avg_cost_toman=ZERO,
-            total_cost_toman=invested_with_fee,
-            current_value_toman=value_with_fee,
-            unrealized_pl_toman=unrealized_with_fee,
-            unrealized_pl_pct=unrealized_pct_with_fee,
-            realized_pl_toman=realized_with_fee,
+            total_cost_toman=invested,
+            current_value_toman=value,
+            unrealized_pl_toman=unrealized,
+            unrealized_pl_pct=unrealized_pct,
+            realized_pl_toman=realized,
             realized_pl_pct=ZERO,
-            total_pl_toman=total_pl_with_fee,
-            total_pl_pct=total_pl_pct_with_fee,
+            total_pl_toman=total_pl,
+            total_pl_pct=total_pl_pct,
         ),
         best_performer=best_performer,
         worst_performer=worst_performer,
@@ -541,7 +465,6 @@ def simulate_what_if(
     hypothetical_price_toman: Decimal | int | str,
     all_positions_input: List[dict],
     fees: Optional[FeeSettings] = None,
-    use_fees_for_ranking: bool = False,
 ) -> WhatIfResult:
     """Simulates the portfolio if one symbol reached ``hypothetical_price_toman``."""
     hypo_price = _dec(hypothetical_price_toman)
@@ -582,5 +505,5 @@ def simulate_what_if(
         hypothetical_price_toman=hypo_price,
         price_change_pct=change_pct,
         position=simulated_target,
-        portfolio=calculate_portfolio(recalculated, use_fees_for_ranking),
+        portfolio=calculate_portfolio(recalculated),
     )

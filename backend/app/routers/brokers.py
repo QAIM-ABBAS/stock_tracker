@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import error, require_user
-from ..models import Broker, User
+from ..models import Broker, Transaction, User
 from ..security import get_or_create_user_settings
 from ..services.portfolio_service import get_user_portfolio_state
 from ..utils.format import dec_str, normalize_numeric_input
@@ -222,6 +222,20 @@ def delete_broker(
 
     if broker.is_default:
         return error(400, "Cannot delete the default broker. Set another broker as default first.")
+
+    # A broker referenced by any transaction cannot be deleted (FK ON DELETE
+    # RESTRICT at the database level, enforced here too for a clear error).
+    used = (
+        db.execute(select(Transaction).where(Transaction.broker_id == broker.id).limit(1))
+        .scalars()
+        .first()
+    )
+    if used is not None:
+        return error(
+            400,
+            "نمی‌توان این کارگزاری را حذف کرد زیرا تراکنشی با آن ثبت شده است. / "
+            "Cannot delete this broker; transactions reference it.",
+        )
 
     db.delete(broker)
     db.commit()

@@ -14,9 +14,9 @@ from typing import Any, Optional
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from ..models import ManualPrice, Snapshot, StockNote, Symbol, Target, Transaction
+from ..models import Broker, ManualPrice, Snapshot, StockNote, Symbol, Target, Transaction
 from ..providers.price_provider import MarketScheduleConfig, default_price_provider, get_tehran_market_status
-from ..security import get_or_create_cash_account, get_or_create_default_broker, get_or_create_user_settings
+from ..security import get_or_create_cash_account, get_or_create_user_settings
 from ..utils.format import dec_str, to_fixed
 from ..utils.jalali import format_jalali_date
 from .calculator import (
@@ -154,7 +154,6 @@ def get_user_portfolio_state(
     refresh_prices = bool(options.get("refreshPrices"))
 
     settings_row = get_or_create_user_settings(db, user_id)
-    default_broker = get_or_create_default_broker(db, user_id)
     cash_account = get_or_create_cash_account(db, user_id)
 
     all_symbols = db.execute(select(Symbol)).scalars().all()
@@ -175,6 +174,15 @@ def get_user_portfolio_state(
     )
     user_notes = (
         db.execute(select(StockNote).where(StockNote.user_id == user_id)).scalars().all()
+    )
+    user_brokers = (
+        db.execute(
+            select(Broker)
+            .where(Broker.user_id == user_id)
+            .order_by(Broker.is_default.desc(), Broker.name.asc())
+        )
+        .scalars()
+        .all()
     )
     user_snapshots = (
         db.execute(
@@ -203,12 +211,6 @@ def get_user_portfolio_state(
     target_by_sym = {t.symbol_id: t for t in user_targets}
     note_by_sym = {n.symbol_id: n for n in user_notes}
 
-    fees = FeeSettings(
-        buy_fee_pct=settings_row.buy_fee_pct,
-        sell_fee_pct=settings_row.sell_fee_pct,
-        sell_tax_pct=settings_row.sell_tax_pct,
-    )
-
     txs_by_symbol: dict[int, list[Transaction]] = {}
     for tx in user_txs:
         txs_by_symbol.setdefault(tx.symbol_id, []).append(tx)
@@ -235,12 +237,22 @@ def get_user_portfolio_state(
 
         price_updated_at = _iso(manual.updated_at if manual is not None else sym.price_updated_at)
 
+        # Effective exit fees for this position: the broker of the latest buy lot.
+        symbol_buy_txs = [tx for tx in symbol_txs if tx.type == "buy" and tx.broker_id is not None]
+        effective_broker_tx = symbol_buy_txs[-1] if symbol_buy_txs else None
+        effective_broker = effective_broker_tx.broker if effective_broker_tx else None
+        symbol_fees = FeeSettings(
+            buy_fee_pct=effective_broker.buy_fee_pct if effective_broker else Decimal("0"),
+            sell_fee_pct=effective_broker.sell_fee_pct if effective_broker else Decimal("0"),
+            sell_tax_pct=effective_broker.sell_tax_pct if effective_broker else Decimal("0"),
+        )
+
         calc = calculate_position(
             symbol_id=sym.id,
             ticker=sym.ticker,
             transactions=[_to_record(tx) for tx in symbol_txs],
             current_price_toman=effective_price,
-            fees=fees,
+            fees=symbol_fees,
             name_fa=sym.name_fa,
             name_en=sym.name_en,
         )
@@ -365,7 +377,6 @@ def get_user_portfolio_state(
                     "rationale": target.rationale if target is not None else None,
                     "alertStatus": alert_status,
                 },
-                "withoutFees": _metrics_payload(calc.without_fees),
                 "withFees": _metrics_payload(calc.with_fees),
                 "lotHistory": [
                     {
@@ -379,10 +390,8 @@ def get_user_portfolio_state(
                         "lotValueToman": lot.lot_value_toman,
                         "feeToman": lot.fee_toman,
                         "sharesAfter": lot.shares_after,
-                        "avgCostAfterNoFee": lot.avg_cost_after_no_fee,
-                        "avgCostAfterWithFee": lot.avg_cost_after_with_fee,
-                        "realizedPlNoFeeToman": lot.realized_pl_no_fee_toman,
-                        "realizedPlWithFeeToman": lot.realized_pl_with_fee_toman,
+                        "avgCostAfter": lot.avg_cost_after,
+                        "realizedPl": lot.realized_pl,
                         "leftoverCashToman": lot.leftover_cash_toman,
                         "note": lot.note,
                     }
@@ -392,11 +401,8 @@ def get_user_portfolio_state(
             }
         )
 
-    portfolio_calc: PortfolioResult = calculate_portfolio(
-        raw_positions, bool(settings_row.show_with_fees)
-    )
-    show_with_fees = bool(settings_row.show_with_fees)
-    active_totals = portfolio_calc.with_fees if show_with_fees else portfolio_calc.without_fees
+    portfolio_calc: PortfolioResult = calculate_portfolio(raw_positions)
+    active_totals = portfolio_calc.with_fees
 
     # ---- chart 1: portfolio value over time vs invested capital
     by_date: dict[str, dict[str, Decimal]] = {}
@@ -429,7 +435,7 @@ def get_user_portfolio_state(
     # ---- chart 2: P/L per stock
     pl_by_stock = []
     for pos in enriched_positions:
-        metrics = pos["withFees"] if show_with_fees else pos["withoutFees"]
+        metrics = pos["withFees"]
         pl_by_stock.append(
             {
                 "symbolId": pos["symbolId"],
@@ -453,7 +459,7 @@ def get_user_portfolio_state(
     for pos in enriched_positions:
         if float(pos["sharesHeld"]) <= 0:
             continue
-        metrics = pos["withFees"] if show_with_fees else pos["withoutFees"]
+        metrics = pos["withFees"]
         value = Decimal(metrics["currentValueToman"])
         allocation.append(
             {
@@ -472,6 +478,26 @@ def get_user_portfolio_state(
     enriched_transactions = []
     for tx in reversed(user_txs):
         sym = sym_by_id.get(tx.symbol_id)
+        # Actual money moved: buy includes buy fee, sell is net of sell fee + tax.
+        price_dec = Decimal(str(tx.price_toman))
+        shares_dec = Decimal(str(tx.shares))
+        broker = tx.broker
+        if tx.type == "buy":
+            if tx.invested_amount_input_toman is not None:
+                total_with_fees = Decimal(str(tx.invested_amount_input_toman))
+            elif broker is not None:
+                total_with_fees = shares_dec * price_dec * (
+                    Decimal("1") + broker.buy_fee_pct
+                )
+            else:
+                total_with_fees = shares_dec * price_dec
+        else:
+            if broker is not None:
+                total_with_fees = shares_dec * price_dec * (
+                    Decimal("1") - broker.sell_fee_pct - broker.sell_tax_pct
+                )
+            else:
+                total_with_fees = shares_dec * price_dec
         enriched_transactions.append(
             {
                 "id": tx.id,
@@ -482,7 +508,7 @@ def get_user_portfolio_state(
                 "type": tx.type,
                 "priceToman": dec_str(tx.price_toman),
                 "shares": dec_str(tx.shares),
-                "totalAmountToman": to_fixed(Decimal(str(tx.price_toman)) * Decimal(str(tx.shares)), 0),
+                "totalAmountToman": to_fixed(total_with_fees, 0),
                 "investedAmountInputToman": (
                     dec_str(tx.invested_amount_input_toman)
                     if tx.invested_amount_input_toman is not None
@@ -506,10 +532,6 @@ def get_user_portfolio_state(
             "statusLabelKey": market_status.status_label_key,
         },
         "settings": {
-            "buyFeePct": dec_str(settings_row.buy_fee_pct),
-            "sellFeePct": dec_str(settings_row.sell_fee_pct),
-            "sellTaxPct": dec_str(settings_row.sell_tax_pct),
-            "showWithFees": show_with_fees,
             "language": settings_row.language,
             "theme": settings_row.theme,
             "marketDays": settings_row.market_days,
@@ -521,13 +543,23 @@ def get_user_portfolio_state(
             "balanceToman": dec_str(cash_account.balance_toman),
         },
         "summary": {
-            "withoutFees": _summary_metrics_payload(portfolio_calc.without_fees),
             "withFees": _summary_metrics_payload(portfolio_calc.with_fees),
             "bestPerformer": _performer_payload(portfolio_calc.best_performer),
             "worstPerformer": _performer_payload(portfolio_calc.worst_performer),
         },
         "positions": enriched_positions,
         "transactions": enriched_transactions,
+        "brokers": [
+            {
+                "id": b.id,
+                "name": b.name,
+                "buyFeePct": dec_str(b.buy_fee_pct),
+                "sellFeePct": dec_str(b.sell_fee_pct),
+                "sellTaxPct": dec_str(b.sell_tax_pct),
+                "isDefault": b.is_default,
+            }
+            for b in user_brokers
+        ],
         "charts": {
             "portfolioTimeline": portfolio_timeline,
             "plByStock": pl_by_stock,
@@ -585,13 +617,13 @@ def record_daily_snapshot_for_user(
 
         values = {
             "shares": Decimal(pos["sharesHeld"]),
-            "avg_cost_toman": Decimal(pos["withoutFees"]["avgCostToman"]),
-            "total_cost_toman": Decimal(pos["withoutFees"]["totalCostToman"]),
+            "avg_cost_toman": Decimal(pos["withFees"]["avgCostToman"]),
+            "total_cost_toman": Decimal(pos["withFees"]["totalCostToman"]),
             "price_toman": Decimal(pos["currentPriceToman"]),
-            "current_value_toman": Decimal(pos["withoutFees"]["currentValueToman"]),
-            "unrealized_pl_toman": Decimal(pos["withoutFees"]["unrealizedPlToman"]),
-            "unrealized_pl_pct": Decimal(pos["withoutFees"]["unrealizedPlPct"]),
-            "realized_pl_toman": Decimal(pos["withoutFees"]["realizedPlToman"]),
+            "current_value_toman": Decimal(pos["withFees"]["currentValueToman"]),
+            "unrealized_pl_toman": Decimal(pos["withFees"]["unrealizedPlToman"]),
+            "unrealized_pl_pct": Decimal(pos["withFees"]["unrealizedPlPct"]),
+            "realized_pl_toman": Decimal(pos["withFees"]["realizedPlToman"]),
         }
 
         if existing is not None:

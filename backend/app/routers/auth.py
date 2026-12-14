@@ -57,10 +57,6 @@ def auth_state(
         "authenticated": True,
         "user": _user_payload(user),
         "settings": {
-            "buyFeePct": str(settings_row.buy_fee_pct),
-            "sellFeePct": str(settings_row.sell_fee_pct),
-            "sellTaxPct": str(settings_row.sell_tax_pct),
-            "showWithFees": settings_row.show_with_fees,
             "language": settings_row.language,
             "theme": settings_row.theme,
             "marketDays": settings_row.market_days,
@@ -129,17 +125,7 @@ def auth_action(
         )
         db.add(new_user)
         db.flush()
-        db.add(
-            UserSettings(
-                user_id=new_user.id,
-                buy_fee_pct="0.003712",
-                sell_fee_pct="0.003800",
-                sell_tax_pct="0.005000",
-                show_with_fees=False,
-                language="fa",
-                theme="dark",
-            )
-        )
+        db.add(UserSettings(user_id=new_user.id, language="fa", theme="dark"))
         db.commit()
         db.refresh(new_user)
 
