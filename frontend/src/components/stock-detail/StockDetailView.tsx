@@ -57,7 +57,7 @@ export function StockDetailView({
                   : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
               }`}
             >
-              {pos.ticker} â€” {lang === "fa" ? pos.nameFa : pos.nameEn}
+              {pos.ticker} — {lang === "fa" ? pos.nameFa : pos.nameEn}
             </button>
           ))}
         </div>
