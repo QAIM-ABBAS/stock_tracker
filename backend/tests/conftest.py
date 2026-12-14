@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
 
 # Configure the app before it is imported for the first time.
 os.environ["ENABLE_SCHEDULER"] = "0"
+os.environ["SEED_SYMBOLS"] = "0"
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 
 from fastapi.testclient import TestClient  # noqa: E402

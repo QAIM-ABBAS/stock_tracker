@@ -76,6 +76,41 @@ class SymbolSearchResult:
     sector_fa: str = "بورس تهران"
 
 
+@dataclass(frozen=True)
+class SymbolListResult:
+    """One instrument from the full TSETMC market watch (all markets)."""
+
+    ticker: str
+    name_fa: str
+    name_en: str
+    tsetmc_ins_code: str
+    sector_fa: str
+    sector_en: str
+    last_trade_price_toman: Decimal
+    close_price_toman: Decimal
+    prev_close_toman: Decimal
+    daily_change_pct: Decimal
+    volume: Decimal
+    trade_value_toman: Decimal
+    high_toman: Decimal
+    low_toman: Decimal
+    source: str  # "tsetmc_live" | "tsetmc_session"
+    fetched_at: datetime
+
+
+# TSETMC ``flow`` id -> (Persian market name, English market name).
+FLOW_MARKETS: Dict[int, tuple[str, str]] = {
+    1: ("بورس تهران", "Tehran Stock Exchange"),
+    2: ("فرابورس ایران", "Iran Fara Bourse"),
+    3: ("بازار مشتقه", "Derivatives Market"),
+    4: ("بازار پایه فرابورس", "IFB Base Market"),
+    5: ("بورس کالا", "Iran Mercantile Exchange"),
+    6: ("بورس انرژی", "Iran Energy Exchange"),
+    7: ("صندوق‌های سرمایه‌گذاری", "Funds & ETFs"),
+}
+DEFAULT_MARKET = ("بورس تهران", "Tehran Stock Exchange")
+
+
 def get_tehran_market_status(
     schedule: Optional[MarketScheduleConfig] = None,
     now: Optional[datetime] = None,
@@ -127,6 +162,10 @@ class PriceProvider(ABC):
     def search_symbols(self, query: str) -> List[SymbolSearchResult]:
         raise NotImplementedError
 
+    @abstractmethod
+    def fetch_all_symbols(self) -> List[SymbolListResult]:
+        raise NotImplementedError
+
 
 class TsetmcPriceProvider(PriceProvider):
     """TSETMC public CDN implementation with in-process TTL cache and one retry."""
@@ -141,7 +180,8 @@ class TsetmcPriceProvider(PriceProvider):
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------ helpers
-    def _fetch_json(self, url: str) -> dict:
+    def _fetch_json(self, url: str, timeout_s: Optional[float] = None) -> dict:
+        timeout = timeout_s if timeout_s is not None else self.timeout_s
         last_error: Optional[Exception] = None
         for attempt in range(self.max_retries + 1):
             request = urllib.request.Request(
@@ -152,7 +192,7 @@ class TsetmcPriceProvider(PriceProvider):
                 },
             )
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+                with urllib.request.urlopen(request, timeout=timeout) as response:
                     if 200 <= response.status < 300:
                         return json.loads(response.read().decode("utf-8"))
                     last_error = RuntimeError(f"HTTP {response.status}")
@@ -247,6 +287,79 @@ class TsetmcPriceProvider(PriceProvider):
             ]
         except Exception:
             return []
+
+    def fetch_all_symbols(self) -> List[SymbolListResult]:
+        """Fetches every instrument in the TSETMC market watch (all markets).
+
+        Used on first run to populate the local ``symbols`` table so symbol
+        search works without a live round-trip. The market watch payload is a
+        single multi-megabyte response, hence the longer timeout.
+        """
+        try:
+            url = f"{self.BASE_URL}/ClosingPrice/GetMarketWatch"
+            data = self._fetch_json(url, timeout_s=max(self.timeout_s, 60.0))
+        except Exception as exc:  # noqa: BLE001 - provider failures are non-fatal
+            logger.warning("TSETMC full market watch fetch failed: %s", exc)
+            return []
+
+        listing = data.get("marketwatch") or []
+        if not isinstance(listing, list):
+            return []
+
+        market_status = get_tehran_market_status()
+        source = "tsetmc_live" if market_status.is_open else "tsetmc_session"
+        fetched_at = datetime.now(timezone.utc)
+
+        results: List[SymbolListResult] = []
+        seen_tickers: set[str] = set()
+        for item in listing:
+            ticker = str(item.get("lva") or "").strip()
+            ins_code = str(item.get("insCode") or "").strip()
+            key = ticker.lower()
+            if not ticker or not ins_code or key in seen_tickers:
+                continue
+            seen_tickers.add(key)
+
+            name_fa = str(item.get("lvc") or "").strip() or ticker
+            sector_fa, sector_en = FLOW_MARKETS.get(item.get("flow"), DEFAULT_MARKET)
+
+            # Market watch prices are in Rial; convert once through rial_to_toman.
+            # Untraded instruments carry 0 for the live fields, so fall back to close/prev.
+            last_toman = rial_to_toman(item.get("pdv") or item.get("pcl") or item.get("py") or 0)
+            close_toman = rial_to_toman(item.get("pcl") or item.get("pdv") or item.get("py") or 0)
+            prev_toman = rial_to_toman(item.get("py") or item.get("pcl") or 0)
+            high_toman = rial_to_toman(item.get("pmx") or item.get("pdv") or item.get("pcl") or 0)
+            low_toman = rial_to_toman(item.get("pmn") or item.get("pdv") or item.get("pcl") or 0)
+            trade_value_toman = rial_to_toman(item.get("qtc") or 0)
+            volume = Decimal(str(item.get("qtj") or 0))
+
+            change_pct = (
+                ((last_toman - prev_toman) / prev_toman) * Decimal("100")
+                if prev_toman > ZERO
+                else ZERO
+            )
+
+            results.append(
+                SymbolListResult(
+                    ticker=ticker,
+                    name_fa=name_fa,
+                    name_en=ticker,
+                    tsetmc_ins_code=ins_code,
+                    sector_fa=sector_fa,
+                    sector_en=sector_en,
+                    last_trade_price_toman=last_toman,
+                    close_price_toman=close_toman,
+                    prev_close_toman=prev_toman,
+                    daily_change_pct=change_pct,
+                    volume=volume,
+                    trade_value_toman=trade_value_toman,
+                    high_toman=high_toman,
+                    low_toman=low_toman,
+                    source=source,
+                    fetched_at=fetched_at,
+                )
+            )
+        return results
 
 
 default_price_provider: PriceProvider = TsetmcPriceProvider()

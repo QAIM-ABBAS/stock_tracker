@@ -52,6 +52,10 @@ class Settings:
     snapshot_minute: int = int(os.environ.get("SNAPSHOT_MINUTE", "0"))
     enable_scheduler: bool = _flag_env("ENABLE_SCHEDULER")
 
+    # On first run (empty symbols table) fetch the full TSETMC instrument list
+    # once so symbol search works locally. Disable with SEED_SYMBOLS=0.
+    seed_symbols: bool = _flag_env("SEED_SYMBOLS")
+
     # Off by default so plain-http development keeps working; turn it on in
     # production, where the host nginx terminates TLS.
     cookie_secure: bool = _flag_env("COOKIE_SECURE", "0")
