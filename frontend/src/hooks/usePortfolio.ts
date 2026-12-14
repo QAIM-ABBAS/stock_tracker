@@ -14,13 +14,6 @@ export interface BrokerInput {
   isDefault: boolean;
 }
 
-export interface TargetInput {
-  symbolId: number;
-  targetPriceToman: string;
-  stopPriceToman: string;
-  horizonMonths: number;
-}
-
 export interface SettingsInput {
   marketOpenTime: string;
   marketCloseTime: string;
@@ -77,71 +70,6 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   useEffect(() => {
     void refresh(false);
   }, [refresh]);
-
-  const saveManualPrice = useCallback(
-    async (symbolId: number, priceToman: string, clear: boolean) => {
-      const res = await sendJson<PortfolioApiResponse>(
-        "/api/portfolio",
-        "POST",
-        { action: "manual_price", symbolId, priceToman, clear }
-      );
-      if (res.ok && res.data) {
-        apply(res.data);
-        notify(
-          clear
-            ? lang === "fa"
-              ? "قیمت دستی حذف شد و به قیمت TSETMC بازگشت."
-              : "Reverted to TSETMC quote."
-            : lang === "fa"
-            ? "قیمت دستی با برچسب Manual ثبت شد."
-            : "Manual price override saved."
-        );
-        return true;
-      }
-      return false;
-    },
-    [apply, lang, notify]
-  );
-
-  const saveTargets = useCallback(
-    async (input: TargetInput) => {
-      const res = await sendJson<PortfolioApiResponse>(
-        "/api/portfolio",
-        "POST",
-        { action: "save_target", ...input }
-      );
-      if (res.ok && res.data) {
-        apply(res.data);
-        notify(
-          lang === "fa"
-            ? "سطوح تحلیلی هدف و توقف ذخیره شد."
-            : "Analytical target and stop levels saved."
-        );
-        return true;
-      }
-      return false;
-    },
-    [apply, lang, notify]
-  );
-
-  const saveStockNote = useCallback(
-    async (symbolId: number, note: string) => {
-      const res = await sendJson<PortfolioApiResponse>(
-        "/api/portfolio",
-        "POST",
-        { action: "save_note", symbolId, note }
-      );
-      if (res.ok && res.data) {
-        apply(res.data);
-        notify(
-          lang === "fa" ? "یادداشت نماد ذخیره شد." : "Stock note saved."
-        );
-        return true;
-      }
-      return false;
-    },
-    [apply, lang, notify]
-  );
 
   const deleteTransaction = useCallback(
     async (id: number) => {
@@ -343,9 +271,6 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     refreshingQuotes,
     refresh,
     apply,
-    saveManualPrice,
-    saveTargets,
-    saveStockNote,
     deleteTransaction,
     saveSettings,
     changePassword,

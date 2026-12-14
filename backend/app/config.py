@@ -40,8 +40,6 @@ class Settings:
     jwt_secret: str = os.environ.get(
         "JWT_SECRET", "tsetmc-portfolio-tracker-jwt-secret-key-2025-iran-bourse"
     )
-    anthropic_api_key: str = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-
     cors_origins: tuple[str, ...] = _csv_env(
         "CORS_ORIGINS",
         "http://localhost:5173,http://127.0.0.1:5173,"

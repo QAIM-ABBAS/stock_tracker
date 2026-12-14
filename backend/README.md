@@ -40,12 +40,11 @@ PostgreSQL and the frontend in the root `docker-compose.yml` — see `deploy/REA
 | --- | --- | --- |
 | GET/POST | `/api/auth` | `login`, `register`, `logout`, `refresh`, `change_password` |
 | GET | `/api/portfolio` | `?refresh=true` re-fetches TSETMC quotes |
-| POST | `/api/portfolio` | `manual_price`, `save_target`, `save_note`, `cash_adjust`, `acceptance_scenario` |
+| POST | `/api/portfolio` | `cash_adjust`, `acceptance_scenario` |
 | POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
 | GET | `/api/symbols` | local search with TSETMC fallback |
 | PUT | `/api/settings` | fees, tax, language, theme, market hours, snapshot time |
 | POST | `/api/snapshots` | idempotent daily snapshot (same date = upsert) |
-| GET/POST | `/api/reports` | list / generate structured Persian analysis |
 | GET | `/api/health` | `{"ok": true}` |
 
 Auth is JWT in httpOnly cookies (`pt_access_token`, `pt_refresh_token`,
@@ -64,7 +63,7 @@ backend/app
 ├── models/          SQLAlchemy schema (authoritative)
 ├── providers/       TSETMC price provider + market-hours logic
 ├── routers/         one module per API surface
-├── services/        calculator, portfolio state, reports
+├── services/        calculator, portfolio state
 └── utils/           number formatting, Jalali calendar
 ```
 
@@ -77,8 +76,7 @@ financial code.
 
 ## Cash wallet
 
-`cash_accounts.balance_toman` is the user's uninvested budget (one row per user, created
-on demand). It is the only source of funds for buys:
+`users.balance` is the user's uninvested budget. It is the only source of funds for buys:
 
 - `POST /api/portfolio {"action": "cash_adjust", "direction": "add"|"deduct"}` tops up or
   withdraws; a withdrawal above the balance is rejected with 400.
@@ -89,7 +87,7 @@ on demand). It is the only source of funds for buys:
   sell) and then applies the new one, so a note-only edit never double-charges. Deleting a
   buy refunds it; deleting a sell reverses its credit.
 
-The balance is exposed as `cashAccount.balanceToman` in every portfolio payload.
+The balance is exposed as `user.balance` in every portfolio payload.
 
 ## Tests
 
@@ -101,5 +99,5 @@ The suite runs the whole API against SQLite, so no database server is required. 
 covers the mandatory فباهنر acceptance scenario (10,000,000 Toman → 6,653 shares at
 1,503 Toman, 9,999,459 Toman cost, 9,766,604 Toman value, −232,855 Toman unrealized
 P/L), the multi-step add/sell
-scenario, transaction validation, settings, snapshots, reports, symbols and the Jalali
+scenario, transaction validation, settings, snapshots, symbols and the Jalali
 helpers.

@@ -25,6 +25,7 @@ def _user_payload(user: User) -> dict[str, Any]:
         "email": user.email,
         "username": user.username,
         "fullName": user.full_name,
+        "balance": dec_str(user.balance),
     }
 
 

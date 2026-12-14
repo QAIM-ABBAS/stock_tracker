@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ArrowUpDown, Target, AlertTriangle } from "lucide-react";
+import { ArrowUpDown } from "lucide-react";
 import { formatToman, formatPercent, formatNumber } from "@/lib/format";
 import { formatJalaliDate } from "@/lib/jalali";
 import { translations, Language } from "@/i18n/translations";
@@ -111,7 +111,6 @@ export function PositionsTable({
               <th className="py-3 px-3 text-start">{t.currentValue}</th>
               <th className="py-3 px-3 text-start">{t.unrealizedPl}</th>
               <th className="py-3 px-3 text-start">{t.realizedPl}</th>
-              <th className="py-3 px-3 text-start">{t.targetStopBadge}</th>
               <th className="py-3 px-4 text-end">{t.actions}</th>
             </tr>
           </thead>
@@ -169,16 +168,12 @@ export function PositionsTable({
                       </span>
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded font-sans font-semibold ${
-                          pos.priceBadge === "manual"
-                            ? "bg-purple-500/20 text-purple-300 border border-purple-500/40"
-                            : pos.priceBadge === "live"
+                          pos.priceBadge === "live"
                             ? "bg-emerald-500/20 text-emerald-300"
                             : "bg-slate-700/60 text-slate-300"
                         }`}
                       >
-                        {pos.priceBadge === "manual"
-                          ? t.badgeManual
-                          : pos.priceBadge === "live"
+                        {pos.priceBadge === "live"
                           ? t.badgeLive
                           : t.badgeSession}
                       </span>
@@ -221,38 +216,6 @@ export function PositionsTable({
                     >
                       {formatToman(m.realizedPlToman, lang)} {t.toman}
                     </span>
-                  </td>
-
-                  <td className="py-3.5 px-3">
-                    {pos.target.alertStatus === "target_crossed" ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                        <Target className="w-3 h-3" />
-                        {t.targetCrossedAlert} (
-                        {formatToman(pos.target.targetPriceToman, lang)})
-                      </span>
-                    ) : pos.target.alertStatus === "stop_crossed" ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                        <AlertTriangle className="w-3 h-3" />
-                        {t.stopCrossedAlert} (
-                        {formatToman(pos.target.stopPriceToman, lang)})
-                      </span>
-                    ) : (
-                      <span className="text-[11px] opacity-65 font-mono">
-                        {pos.target.targetPriceToman
-                          ? `هدف: ${formatToman(
-                              pos.target.targetPriceToman,
-                              lang
-                            )}`
-                          : "-"}{" "}
-                        /{" "}
-                        {pos.target.stopPriceToman
-                          ? `توقف: ${formatToman(
-                              pos.target.stopPriceToman,
-                              lang
-                            )}`
-                          : "-"}
-                      </span>
-                    )}
                   </td>
 
                   <td className="py-3.5 px-4 text-end">

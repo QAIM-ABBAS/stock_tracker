@@ -46,9 +46,6 @@ export function PortfolioApp() {
     refreshingQuotes,
     refresh,
     apply,
-    saveManualPrice,
-    saveTargets,
-    saveStockNote,
     deleteTransaction,
     saveSettings,
     changePassword,
@@ -184,9 +181,6 @@ export function PortfolioApp() {
             lang={lang}
             theme={theme}
             onSelectSymbol={setSelectedSymbolId}
-            onSaveManualPrice={saveManualPrice}
-            onSaveTargets={saveTargets}
-            onSaveNote={saveStockNote}
           />
         )}
 
@@ -250,7 +244,7 @@ export function PortfolioApp() {
         theme={theme}
         editTx={editTx}
         defaultSymbolId={txDefaultSymbolId}
-        availableCashToman={portfolio.cashAccount.balanceToman}
+        availableCashToman={portfolio.user.balance}
       />
 
       {/* Cash Wallet Modal */}
@@ -265,7 +259,7 @@ export function PortfolioApp() {
               : "Cash balance updated."
           );
         }}
-        balanceToman={portfolio.cashAccount.balanceToman}
+        balanceToman={portfolio.user.balance}
         lang={lang}
         theme={theme}
       />

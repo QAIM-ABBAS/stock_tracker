@@ -1,13 +1,10 @@
 import { StockPriceHistoryChart } from "@/components/PortfolioCharts";
 import { translations, Language } from "@/i18n/translations";
 import type { EnrichedPositionDTO, PortfolioApiResponse } from "@/types/api";
-import type { TargetInput } from "@/hooks/usePortfolio";
 import type { Theme } from "@/types/ui";
 import { DashboardCard } from "@/components/dashboard/cards/DashboardCard";
 import { PositionSummaryCard } from "./PositionSummaryCard";
 import { WhatIfSimulatorCard } from "./WhatIfSimulatorCard";
-import { TargetsCard } from "./TargetsCard";
-import { StockNotesCard } from "./StockNotesCard";
 import { LotHistoryCard } from "./LotHistoryCard";
 
 interface StockDetailViewProps {
@@ -17,25 +14,15 @@ interface StockDetailViewProps {
   lang: Language;
   theme: Theme;
   onSelectSymbol: (symbolId: number) => void;
-  onSaveManualPrice: (
-    symbolId: number,
-    priceToman: string,
-    clear: boolean
-  ) => Promise<boolean>;
-  onSaveTargets: (input: TargetInput) => Promise<boolean>;
-  onSaveNote: (symbolId: number, note: string) => Promise<boolean>;
 }
 
-/** Per-symbol view: position metrics, what-if simulator, targets, notes, lot history. */
+/** Per-symbol view: position metrics, what-if simulator, lot history. */
 export function StockDetailView({
   portfolio,
   position,
   lang,
   theme,
   onSelectSymbol,
-  onSaveManualPrice,
-  onSaveTargets,
-  onSaveNote,
 }: StockDetailViewProps) {
   const t = translations[lang];
 
@@ -74,7 +61,6 @@ export function StockDetailView({
           brokers={portfolio.brokers}
           lang={lang}
           theme={theme}
-          onSaveManualPrice={onSaveManualPrice}
         />
 
         {/* Price History Chart with Buy/Sell Markers */}
@@ -87,22 +73,6 @@ export function StockDetailView({
             theme={theme}
           />
         </DashboardCard>
-      </div>
-
-      {/* Targets & Analytical Stops + Stock Notes */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TargetsCard
-          position={position}
-          lang={lang}
-          theme={theme}
-          onSaveTargets={onSaveTargets}
-        />
-        <StockNotesCard
-          position={position}
-          lang={lang}
-          theme={theme}
-          onSaveNote={onSaveNote}
-        />
       </div>
 
       <LotHistoryCard position={position} lang={lang} theme={theme} />

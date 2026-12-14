@@ -77,7 +77,7 @@ def _create_broker(client, name: str, buy_fee: str = "0.003712") -> dict:
 
 def _cash_balance(client) -> Decimal:
     data = client.get("/api/portfolio").json()
-    return Decimal(data["cashAccount"]["balanceToman"])
+    return Decimal(data["user"]["balance"])
 
 
 def test_broker_required_to_buy(client) -> None:

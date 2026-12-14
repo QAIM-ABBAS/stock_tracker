@@ -23,20 +23,10 @@ export interface EnrichedPositionDTO {
   volume: string;
   highToman: string;
   lowToman: string;
-  priceBadge: "live" | "last_session" | "manual";
+  priceBadge: "live" | "last_session";
   priceSourceLabel: string;
   priceUpdatedAt: string;
-  manualOverridePriceToman: string | null;
   totalLeftoverCashToman: string;
-  note: string;
-  target: {
-    targetPriceToman: string | null;
-    stopPriceToman: string | null;
-    horizonMonths: number | null;
-    horizonEnd: string | null;
-    rationale: string | null;
-    alertStatus: "target_crossed" | "stop_crossed" | "normal";
-  };
   withFees: PositionMetricsDTO;
   lotHistory: Array<{
     transactionId?: number | string;
@@ -112,6 +102,8 @@ export interface PortfolioApiResponse {
     email: string;
     username: string;
     fullName: string;
+    /** Uninvested cash budget; buys deduct from it, sells add to it. */
+    balance: string;
   };
   marketStatus: {
     isOpen: boolean;
@@ -125,10 +117,6 @@ export interface PortfolioApiResponse {
     marketOpenTime: string;
     marketCloseTime: string;
     snapshotTime: string;
-  };
-  /** User's uninvested cash budget; buys deduct from it, sells add to it. */
-  cashAccount: {
-    balanceToman: string;
   };
   summary: {
     withFees: PortfolioSummaryMetricsDTO;

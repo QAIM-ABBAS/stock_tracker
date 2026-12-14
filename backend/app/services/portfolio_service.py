@@ -14,9 +14,9 @@ from typing import Any, Optional
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from ..models import Broker, ManualPrice, Snapshot, StockNote, Symbol, Target, Transaction
+from ..models import Broker, Snapshot, Symbol, Transaction
 from ..providers.price_provider import MarketScheduleConfig, default_price_provider, get_tehran_market_status
-from ..security import get_or_create_cash_account, get_or_create_user_settings
+from ..security import get_or_create_user_settings
 from ..utils.format import dec_str, to_fixed
 from ..utils.jalali import format_jalali_date
 from .calculator import (
@@ -154,7 +154,6 @@ def get_user_portfolio_state(
     refresh_prices = bool(options.get("refreshPrices"))
 
     settings_row = get_or_create_user_settings(db, user_id)
-    cash_account = get_or_create_cash_account(db, user_id)
 
     all_symbols = db.execute(select(Symbol)).scalars().all()
     user_txs = (
@@ -165,15 +164,6 @@ def get_user_portfolio_state(
         )
         .scalars()
         .all()
-    )
-    user_manuals = (
-        db.execute(select(ManualPrice).where(ManualPrice.user_id == user_id)).scalars().all()
-    )
-    user_targets = (
-        db.execute(select(Target).where(Target.user_id == user_id)).scalars().all()
-    )
-    user_notes = (
-        db.execute(select(StockNote).where(StockNote.user_id == user_id)).scalars().all()
     )
     user_brokers = (
         db.execute(
@@ -207,9 +197,6 @@ def get_user_portfolio_state(
         _refresh_quotes(db, held, schedule)
 
     sym_by_id = {s.id: s for s in all_symbols}
-    manual_by_sym = {m.symbol_id: m for m in user_manuals if m.is_active}
-    target_by_sym = {t.symbol_id: t for t in user_targets}
-    note_by_sym = {n.symbol_id: n for n in user_notes}
 
     txs_by_symbol: dict[int, list[Transaction]] = {}
     for tx in user_txs:
@@ -223,19 +210,14 @@ def get_user_portfolio_state(
         if sym is None:
             continue
 
-        manual = manual_by_sym.get(symbol_id)
-        effective_price = (
-            manual.manual_price_toman if manual is not None else sym.last_trade_price_toman
-        )
+        effective_price = sym.last_trade_price_toman
 
-        if manual is not None:
-            price_badge = "manual"
-        elif market_status.is_open and sym.price_source == "tsetmc_live":
+        if market_status.is_open and sym.price_source == "tsetmc_live":
             price_badge = "live"
         else:
             price_badge = "last_session"
 
-        price_updated_at = _iso(manual.updated_at if manual is not None else sym.price_updated_at)
+        price_updated_at = _iso(sym.price_updated_at)
 
         # Effective exit fees for this position: the broker of the latest buy lot.
         symbol_buy_txs = [tx for tx in symbol_txs if tx.type == "buy" and tx.broker_id is not None]
@@ -257,15 +239,6 @@ def get_user_portfolio_state(
             name_en=sym.name_en,
         )
         raw_positions.append(calc)
-
-        target = target_by_sym.get(symbol_id)
-        alert_status = "normal"
-        current_price_dec = Decimal(str(effective_price))
-        if calc.shares_held > ZERO and target is not None:
-            if target.target_price_toman is not None and current_price_dec >= target.target_price_toman:
-                alert_status = "target_crossed"
-            elif target.stop_price_toman is not None and current_price_dec <= target.stop_price_toman:
-                alert_status = "stop_crossed"
 
         # ---- per-stock price history from snapshots + transaction markers
         history: dict[str, dict[str, Any]] = {}
@@ -317,7 +290,7 @@ def get_user_portfolio_state(
                 "buyShares": None,
                 "sellMarkerPrice": None,
                 "sellShares": None,
-                "source": "manual_override" if price_badge == "manual" else "tsetmc_session",
+                "source": "tsetmc_session",
             }
         else:
             today_point["priceToman"] = float(effective_price)
@@ -343,40 +316,10 @@ def get_user_portfolio_state(
                 "lowToman": dec_str(sym.low_toman),
                 "priceBadge": price_badge,
                 "priceSourceLabel": (
-                    "Manual Override"
-                    if price_badge == "manual"
-                    else "TSETMC Live"
-                    if price_badge == "live"
-                    else "TSETMC Last Session"
+                    "TSETMC Live" if price_badge == "live" else "TSETMC Last Session"
                 ),
                 "priceUpdatedAt": price_updated_at,
-                "manualOverridePriceToman": (
-                    dec_str(manual.manual_price_toman) if manual is not None else None
-                ),
                 "totalLeftoverCashToman": dec_str(calc.total_leftover_cash_toman),
-                "note": note_by_sym[symbol_id].note if symbol_id in note_by_sym else "",
-                "target": {
-                    "targetPriceToman": (
-                        dec_str(target.target_price_toman)
-                        if target is not None and target.target_price_toman is not None
-                        else None
-                    ),
-                    "stopPriceToman": (
-                        dec_str(target.stop_price_toman)
-                        if target is not None and target.stop_price_toman is not None
-                        else None
-                    ),
-                    "horizonMonths": (
-                        target.horizon_months if target is not None else 3
-                    ) or 3,
-                    "horizonEnd": (
-                        _iso(target.horizon_end)
-                        if target is not None and target.horizon_end is not None
-                        else None
-                    ),
-                    "rationale": target.rationale if target is not None else None,
-                    "alertStatus": alert_status,
-                },
                 "withFees": _metrics_payload(calc.with_fees),
                 "lotHistory": [
                     {
@@ -538,9 +481,6 @@ def get_user_portfolio_state(
             "marketOpenTime": settings_row.market_open_time,
             "marketCloseTime": settings_row.market_close_time,
             "snapshotTime": settings_row.snapshot_time,
-        },
-        "cashAccount": {
-            "balanceToman": dec_str(cash_account.balance_toman),
         },
         "summary": {
             "withFees": _summary_metrics_payload(portfolio_calc.with_fees),

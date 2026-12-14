@@ -23,6 +23,7 @@ from ..security import (
     verify_jwt_token,
     verify_password,
 )
+from ..utils.format import dec_str
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -33,6 +34,7 @@ def _user_payload(user: User) -> dict[str, Any]:
         "email": user.email,
         "username": user.username,
         "fullName": user.full_name,
+        "balance": dec_str(user.balance),
     }
 
 

@@ -13,6 +13,7 @@ from ..deps import error, require_user
 from ..models import User
 from ..security import get_or_create_user_settings
 from ..services.portfolio_service import get_user_portfolio_state
+from ..utils.format import dec_str
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -23,6 +24,7 @@ def _user_payload(user: User) -> dict[str, Any]:
         "email": user.email,
         "username": user.username,
         "fullName": user.full_name,
+        "balance": dec_str(user.balance),
     }
 
 

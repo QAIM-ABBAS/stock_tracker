@@ -12,8 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import error, require_user
-from ..models import Broker, CashAccount, Symbol, Transaction, User
-from ..security import get_or_create_cash_account
+from ..models import Broker, Symbol, Transaction, User
 from ..services.calculator import (
     FeeSettings,
     InsufficientSharesError,
@@ -60,6 +59,7 @@ def _user_payload(user: User) -> dict[str, Any]:
         "email": user.email,
         "username": user.username,
         "fullName": user.full_name,
+        "balance": dec_str(user.balance),
     }
 
 
@@ -112,7 +112,6 @@ def create_transaction(
     final_shares: Decimal
     invested_input: Optional[Decimal] = None
     leftover_cash = Decimal("0")
-    cash_account = get_or_create_cash_account(db, user.id)
 
     if tx_type == "buy":
         buy_fees = FeeSettings(
@@ -146,12 +145,12 @@ def create_transaction(
             )
 
         # Every buy spends from the uninvested cash wallet (cost including buy fee).
-        if invested_input is not None and cash_account.balance_toman < invested_input:
+        if invested_input is not None and user.balance < invested_input:
             return error(
                 400,
-                f"موجودی نقد کافی نیست. موجودی: {dec_str(cash_account.balance_toman)} تومان، "
+                f"موجودی نقد کافی نیست. موجودی: {dec_str(user.balance)} تومان، "
                 f"هزینه خرید: {dec_str(invested_input)} تومان. / Insufficient cash balance. "
-                f"Available: {dec_str(cash_account.balance_toman)} Toman, "
+                f"Available: {dec_str(user.balance)} Toman, "
                 f"cost: {dec_str(invested_input)} Toman.",
             )
     else:
@@ -242,14 +241,12 @@ def create_transaction(
         )
     )
     if tx_type == "buy" and invested_input is not None:
-        cash_account.balance_toman = cash_account.balance_toman - invested_input
-        cash_account.updated_at = datetime.now(timezone.utc)
+        user.balance = user.balance - invested_input
     elif tx_type == "sell":
         gross_proceeds = final_shares * Decimal(price_raw)
         exit_rate = broker.sell_fee_pct + broker.sell_tax_pct
         proceeds = gross_proceeds * (Decimal("1") - exit_rate)
-        cash_account.balance_toman = cash_account.balance_toman + proceeds
-        cash_account.updated_at = datetime.now(timezone.utc)
+        user.balance = user.balance + proceeds
     db.commit()
 
     state = get_user_portfolio_state(db, user.id)
@@ -326,7 +323,6 @@ def update_transaction(
     final_shares: Decimal
     invested_input: Optional[Decimal] = None
     leftover_cash = Decimal("0")
-    cash_account = get_or_create_cash_account(db, user.id)
 
     # Undoing the edited row first returns its cash to the wallet: a buy releases the
     # amount it consumed (cost including buy fee), a sell takes back the net proceeds
@@ -341,7 +337,7 @@ def update_transaction(
     else:
         old_proceeds = Decimal("0")
     released_cash = old_invested if old_type == "buy" else -old_proceeds
-    available_cash = cash_account.balance_toman + released_cash
+    available_cash = user.balance + released_cash
 
     buy_fees = FeeSettings(
         buy_fee_pct=broker.buy_fee_pct,
@@ -459,14 +455,13 @@ def update_transaction(
 
     # Re-apply the cash effect on top of the released amount computed above (fee-inclusive).
     if tx_type == "buy" and invested_input is not None:
-        cash_account.balance_toman = available_cash - invested_input
+        user.balance = available_cash - invested_input
     elif tx_type == "sell":
         gross_proceeds = final_shares * Decimal(price_raw)
         exit_rate = broker.sell_fee_pct + broker.sell_tax_pct
-        cash_account.balance_toman = available_cash + gross_proceeds * (Decimal("1") - exit_rate)
+        user.balance = available_cash + gross_proceeds * (Decimal("1") - exit_rate)
     else:
-        cash_account.balance_toman = available_cash
-    cash_account.updated_at = datetime.now(timezone.utc)
+        user.balance = available_cash
     db.commit()
 
     return {
@@ -530,16 +525,13 @@ def delete_transaction(
 
     db.delete(existing_tx)
     # Refund cash if deleting a buy or sell
-    cash_account = get_or_create_cash_account(db, user.id)
     if existing_tx.type == "buy" and existing_tx.invested_amount_input_toman:
-        cash_account.balance_toman = cash_account.balance_toman + Decimal(str(existing_tx.invested_amount_input_toman))
-        cash_account.updated_at = datetime.now(timezone.utc)
+        user.balance = user.balance + Decimal(str(existing_tx.invested_amount_input_toman))
     elif existing_tx.type == "sell" and existing_tx.broker is not None:
         gross_proceeds = Decimal(str(existing_tx.shares)) * Decimal(str(existing_tx.price_toman))
         exit_rate = existing_tx.broker.sell_fee_pct + existing_tx.broker.sell_tax_pct
         proceeds = gross_proceeds * (Decimal("1") - exit_rate)
-        cash_account.balance_toman = cash_account.balance_toman - proceeds
-        cash_account.updated_at = datetime.now(timezone.utc)
+        user.balance = user.balance - proceeds
     db.commit()
 
     return {

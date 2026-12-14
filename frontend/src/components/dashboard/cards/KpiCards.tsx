@@ -30,7 +30,7 @@ export function KpiCards({
         lang={lang}
         theme={theme}
         summary={summary}
-        cashBalanceToman={portfolio.cashAccount.balanceToman}
+        cashBalanceToman={portfolio.user.balance}
         onOpenCashModal={onOpenCashModal}
       />
       <PortfolioValueCard

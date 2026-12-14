@@ -27,16 +27,11 @@ interface WhatIfSimulatorCardProps {
   brokers: BrokerDTO[];
   lang: Language;
   theme: DashboardTheme;
-  onSaveManualPrice: (
-    symbolId: number,
-    priceToman: string,
-    clear: boolean
-  ) => Promise<boolean>;
 }
 
 /**
- * "What if the price were X" simulator plus the manual price override for the
- * selected symbol. Both run entirely client-side with Decimal arithmetic.
+ * "What if the price were X" simulator for the selected symbol, running entirely
+ * client-side with Decimal arithmetic.
  */
 export function WhatIfSimulatorCard({
   position,
@@ -45,20 +40,15 @@ export function WhatIfSimulatorCard({
   brokers,
   lang,
   theme,
-  onSaveManualPrice,
 }: WhatIfSimulatorCardProps) {
   const t = translations[lang];
   const isDark = theme === "dark";
 
   const [whatIfPriceInput, setWhatIfPriceInput] = useState("");
-  const [manualPriceInput, setManualPriceInput] = useState("");
 
-  // Re-seed the inputs whenever the selected symbol (or its price) changes.
+  // Re-seed the input whenever the selected symbol (or its price) changes.
   useEffect(() => {
     setWhatIfPriceInput(position.currentPriceToman);
-    setManualPriceInput(
-      position.manualOverridePriceToman || position.currentPriceToman
-    );
   }, [position]);
 
   const whatIfSimulation = useMemo(() => {
@@ -232,49 +222,6 @@ export function WhatIfSimulatorCard({
         )}
       </div>
 
-      {/* Manual Price Override Section */}
-      <div className="pt-4 border-t border-slate-800/60 space-y-2">
-        <div className="text-xs font-bold">{t.manualPriceTitle}</div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            dir="ltr"
-            value={
-              lang === "fa"
-                ? toPersianDigits(manualPriceInput)
-                : manualPriceInput
-            }
-            onChange={(e) =>
-              setManualPriceInput(normalizeNumericInput(e.target.value))
-            }
-            className={`w-36 rounded-lg border px-3 py-1.5 text-xs font-mono ${
-              isDark
-                ? "bg-slate-950 border-slate-700"
-                : "bg-slate-50 border-slate-300"
-            }`}
-          />
-          <button
-            type="button"
-            onClick={() =>
-              onSaveManualPrice(position.symbolId, manualPriceInput, false)
-            }
-            className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition"
-          >
-            {t.setManualPrice}
-          </button>
-          {position.priceBadge === "manual" && (
-            <button
-              type="button"
-              onClick={() =>
-                onSaveManualPrice(position.symbolId, manualPriceInput, true)
-              }
-              className="px-3 py-1.5 rounded-lg border border-slate-700 text-xs hover:bg-slate-800 transition"
-            >
-              {t.clearManualPrice}
-            </button>
-          )}
-        </div>
-      </div>
     </DashboardCard>
   );
 }

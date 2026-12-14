@@ -175,25 +175,6 @@ def get_or_create_user_settings(db: Session, user_id: int) -> UserSettings:
     return created
 
 
-def get_or_create_cash_account(db: Session, user_id: int):
-    """Returns the user's cash account row, creating it with a zero balance if missing."""
-    from .models import CashAccount
-
-    existing = (
-        db.execute(select(CashAccount).where(CashAccount.user_id == user_id))
-        .scalars()
-        .first()
-    )
-    if existing:
-        return existing
-
-    created = CashAccount(user_id=user_id, balance_toman="0")
-    db.add(created)
-    db.commit()
-    db.refresh(created)
-    return created
-
-
 def resolve_current_user(db: Session, request: Request) -> Optional[User]:
     """Bearer header -> access cookie -> refresh cookie -> logged-out -> None."""
     auth_header = request.headers.get("authorization") or ""

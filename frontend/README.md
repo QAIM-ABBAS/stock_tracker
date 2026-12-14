@@ -1,8 +1,8 @@
 # پرتفوی‌بان بورس | Portfolio Tracker (TSETMC / Iranian Stock Exchange)
 
-A Persian-first (`fa` RTL default + `en` LTR toggle) web application for tracking Iranian stock (TSETMC / Bourse) transactions, weighted-average positions, realized & unrealized profit/loss in **Toman**, daily portfolio snapshots, interactive Recharts visualizations, and AI-powered position reports.
+A Persian-first (`fa` RTL default + `en` LTR toggle) web application for tracking Iranian stock (TSETMC / Bourse) transactions, weighted-average positions, realized & unrealized profit/loss in **Toman**, and daily portfolio snapshots with interactive Recharts visualizations.
 
-The UI is a **Vite + React 19 + TypeScript + Tailwind CSS v4** single-page app. All business logic — database, authentication, Decimal math, TSETMC quotes, snapshots and reports — lives in the **FastAPI backend** (`backend/`).
+The UI is a **Vite + React 19 + TypeScript + Tailwind CSS v4** single-page app. All business logic — database, authentication, Decimal math, TSETMC quotes and snapshots — lives in the **FastAPI backend** (`backend/`).
 
 ---
 

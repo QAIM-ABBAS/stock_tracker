@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import settings
-from .routers import auth, brokers, health, portfolio, reports, settings as settings_router, snapshots, symbols, transactions
+from .routers import auth, brokers, health, portfolio, settings as settings_router, snapshots, symbols, transactions
 from .scheduler import start_scheduler, stop_scheduler
 from .services.symbols_service import seed_symbols_on_startup
 
@@ -73,7 +73,6 @@ for router in (
     symbols.router,
     settings_router.router,
     snapshots.router,
-    reports.router,
     health.router,
 ):
     app.include_router(router)
