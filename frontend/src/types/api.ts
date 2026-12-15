@@ -185,6 +185,8 @@ export interface PortfolioApiResponse {
     } | null;
   };
   positions: EnrichedPositionDTO[];
+  /** Total number of open positions (may exceed the returned page size). */
+  positionsTotal: number;
   transactions: Array<{
     id: string;
     symbolId: string;

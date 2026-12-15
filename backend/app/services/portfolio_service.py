@@ -149,6 +149,8 @@ def get_user_portfolio_state(
     db: Session,
     user_id: str,
     options: Optional[dict[str, Any]] = None,
+    position_limit: Optional[int] = None,
+    position_offset: int = 0,
 ) -> dict[str, Any]:
     options = options or {}
     refresh_prices = bool(options.get("refreshPrices"))
@@ -321,6 +323,16 @@ def get_user_portfolio_state(
             }
         )
 
+    # ---- paginated positions slice (summary/charts keep using the full list)
+    positions_total = len(enriched_positions)
+    if position_limit and position_limit > 0:
+        page_positions = enriched_positions[
+            max(0, position_offset): max(0, position_offset) + position_limit
+        ]
+    else:
+        # No limit requested: return every position (used by write actions).
+        page_positions = enriched_positions
+
     portfolio_calc: PortfolioResult = calculate_portfolio(raw_positions)
     active_totals = portfolio_calc.with_fees
 
@@ -435,7 +447,8 @@ def get_user_portfolio_state(
             "bestPerformer": _performer_payload(portfolio_calc.best_performer),
             "worstPerformer": _performer_payload(portfolio_calc.worst_performer),
         },
-        "positions": enriched_positions,
+        "positions": page_positions,
+        "positionsTotal": positions_total,
         "transactions": enriched_transactions,
         "brokers": [
             {

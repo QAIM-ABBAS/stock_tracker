@@ -33,10 +33,24 @@ def _user_payload(user: User) -> dict[str, Any]:
 def portfolio_state(
     request: Request,
     refresh: bool = False,
+    position_limit: int = 5,
+    position_offset: int = 0,
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
-    state = get_user_portfolio_state(db, user.id, {"refreshPrices": refresh})
+    if position_limit < 1:
+        position_limit = 5
+    if position_limit > 100:
+        position_limit = 100
+    if position_offset < 0:
+        position_offset = 0
+    state = get_user_portfolio_state(
+        db,
+        user.id,
+        {"refreshPrices": refresh},
+        position_limit=position_limit,
+        position_offset=position_offset,
+    )
     return {"user": _user_payload(user), **state}
 
 

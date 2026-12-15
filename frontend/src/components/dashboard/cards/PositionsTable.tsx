@@ -16,6 +16,14 @@ interface PositionsTableProps {
   lang: Language;
   theme: DashboardTheme;
   positions: EnrichedPositionDTO[];
+  /** Total number of open positions (may exceed the loaded page). */
+  totalCount: number;
+  /** Whether more positions can be loaded from the server. */
+  hasMore: boolean;
+  /** Load the next page of positions. */
+  onLoadMore: () => void;
+  /** Reset the list back to the first page. */
+  onCollapse: () => void;
   /** Current sort column and direction, owned by the parent so it survives tab switches. */
   sortField: SortField;
   sortAsc: boolean;
@@ -24,11 +32,17 @@ interface PositionsTableProps {
   onOpenStockDetail: (symbolId: string) => void;
 }
 
+const PAGE_SIZE = 5;
+
 /** Sortable holdings table, one row per open position. */
 export function PositionsTable({
   lang,
   theme,
   positions,
+  totalCount,
+  hasMore,
+  onLoadMore,
+  onCollapse,
   sortField,
   sortAsc,
   onSortChange,
@@ -68,7 +82,7 @@ export function PositionsTable({
         <h2 className="text-base font-bold flex items-center gap-2">
           <span>{t.positionsTitle}</span>
           <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-mono">
-            {formatNumber(sortedPositions.length, lang)}
+            {formatNumber(totalCount, lang)}
           </span>
         </h2>
         <div className="flex items-center gap-2 text-xs">
@@ -237,6 +251,29 @@ export function PositionsTable({
           </tbody>
         </table>
       </div>
+
+      {(hasMore || sortedPositions.length > PAGE_SIZE) && (
+        <div className="p-3 border-t border-slate-800/60 flex items-center justify-between gap-2">
+          {hasMore && (
+            <button
+              type="button"
+              onClick={onLoadMore}
+              className="text-xs px-3 py-1.5 rounded-lg border border-slate-600/60 hover:bg-slate-800/50 text-slate-300 transition"
+            >
+              {t.showMore} (+{PAGE_SIZE})
+            </button>
+          )}
+          {sortedPositions.length > PAGE_SIZE && (
+            <button
+              type="button"
+              onClick={onCollapse}
+              className="text-xs px-3 py-1.5 rounded-lg border border-slate-600/60 hover:bg-slate-800/50 text-slate-300 transition"
+            >
+              {t.collapseAll}
+            </button>
+          )}
+        </div>
+      )}
     </DashboardCard>
   );
 }

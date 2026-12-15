@@ -16,6 +16,10 @@ interface DashboardProps {
   /** Jump to the stock detail / what-if view. */
   onOpenStockDetail: (symbolId: string) => void;
   onOpenCashModal: () => void;
+  /** Load the next page of positions (server-side pagination). */
+  onLoadMorePositions: () => void;
+  /** Reset the positions list back to the first page. */
+  onResetPositions: () => void;
 }
 
 /**
@@ -30,6 +34,8 @@ export function Dashboard({
   onSelectSymbol,
   onOpenStockDetail,
   onOpenCashModal,
+  onLoadMorePositions,
+  onResetPositions,
 }: DashboardProps) {
   const [sortField, setSortField] = useState<SortField>("currentValue");
   const [sortAsc, setSortAsc] = useState(false);
@@ -43,6 +49,9 @@ export function Dashboard({
     }
   };
 
+  const hasMore =
+    portfolio.positions.length < (portfolio.positionsTotal ?? 0);
+
   return (
     <div className="space-y-6">
       <KpiCards
@@ -55,10 +64,14 @@ export function Dashboard({
         lang={lang}
         theme={theme}
         positions={portfolio.positions}
+        totalCount={portfolio.positionsTotal}
+        hasMore={hasMore}
         sortField={sortField}
         sortAsc={sortAsc}
         onSortChange={handleSortChange}
         onOpenStockDetail={onOpenStockDetail}
+        onLoadMore={onLoadMorePositions}
+        onCollapse={onResetPositions}
       />
       <DashboardCharts
         lang={lang}

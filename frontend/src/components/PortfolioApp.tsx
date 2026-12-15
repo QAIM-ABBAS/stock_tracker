@@ -46,6 +46,8 @@ export function PortfolioApp() {
     refreshingQuotes,
     refresh,
     apply,
+    loadMorePositions,
+    resetPositions,
     deleteTransaction,
     saveSettings,
     changePassword,
@@ -171,6 +173,8 @@ export function PortfolioApp() {
               setActiveTab("stock_detail");
             }}
             onOpenCashModal={() => setCashModalOpen(true)}
+            onLoadMorePositions={loadMorePositions}
+            onResetPositions={resetPositions}
           />
         )}
 

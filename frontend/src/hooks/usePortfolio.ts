@@ -66,6 +66,37 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     [apply]
   );
 
+  /** Fetch the next page of positions and append them to `portfolio.positions`. */
+  const loadMorePositions = useCallback(async () => {
+    if (!portfolio) return;
+    const offset = portfolio.positions.length;
+    const res = await getJson<PortfolioApiResponse>(
+      `/api/portfolio?position_limit=5&position_offset=${offset}`
+    );
+    if (res.ok && res.data) {
+      const data = res.data;
+      setPortfolio((prev) =>
+        prev
+          ? {
+              ...prev,
+              positions: [...prev.positions, ...data.positions],
+              positionsTotal: data.positionsTotal,
+            }
+          : data
+      );
+    }
+  }, [portfolio]);
+
+  /** Reset the positions list back to the first page. */
+  const resetPositions = useCallback(async () => {
+    const res = await getJson<PortfolioApiResponse>(
+      "/api/portfolio?position_limit=5&position_offset=0"
+    );
+    if (res.ok && res.data) {
+      apply(res.data);
+    }
+  }, [apply]);
+
   useEffect(() => {
     void refresh(false);
   }, [refresh]);
@@ -270,6 +301,8 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     refreshingQuotes,
     refresh,
     apply,
+    loadMorePositions,
+    resetPositions,
     deleteTransaction,
     saveSettings,
     changePassword,
