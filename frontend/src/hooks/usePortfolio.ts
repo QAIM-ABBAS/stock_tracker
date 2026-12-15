@@ -97,6 +97,37 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     }
   }, [apply]);
 
+  /** Fetch the next page of transactions and append them to `portfolio.transactions`. */
+  const loadMoreTransactions = useCallback(async () => {
+    if (!portfolio) return;
+    const offset = portfolio.transactions.length;
+    const res = await getJson<PortfolioApiResponse>(
+      `/api/portfolio?transaction_limit=10&transaction_offset=${offset}`
+    );
+    if (res.ok && res.data) {
+      const data = res.data;
+      setPortfolio((prev) =>
+        prev
+          ? {
+              ...prev,
+              transactions: [...prev.transactions, ...data.transactions],
+              transactionsTotal: data.transactionsTotal,
+            }
+          : data
+      );
+    }
+  }, [portfolio]);
+
+  /** Reset the transactions list back to the first page. */
+  const resetTransactions = useCallback(async () => {
+    const res = await getJson<PortfolioApiResponse>(
+      "/api/portfolio?transaction_limit=10&transaction_offset=0"
+    );
+    if (res.ok && res.data) {
+      apply(res.data);
+    }
+  }, [apply]);
+
   useEffect(() => {
     void refresh(false);
   }, [refresh]);
@@ -303,6 +334,8 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     apply,
     loadMorePositions,
     resetPositions,
+    loadMoreTransactions,
+    resetTransactions,
     deleteTransaction,
     saveSettings,
     changePassword,

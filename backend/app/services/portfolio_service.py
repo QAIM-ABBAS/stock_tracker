@@ -151,6 +151,8 @@ def get_user_portfolio_state(
     options: Optional[dict[str, Any]] = None,
     position_limit: Optional[int] = None,
     position_offset: int = 0,
+    transaction_limit: Optional[int] = None,
+    transaction_offset: int = 0,
 ) -> dict[str, Any]:
     options = options or {}
     refresh_prices = bool(options.get("refreshPrices"))
@@ -428,6 +430,15 @@ def get_user_portfolio_state(
             }
         )
 
+    # ---- paginated transaction slice (summary/charts keep using the full list)
+    transactions_total = len(enriched_transactions)
+    if transaction_limit and transaction_limit > 0:
+        page_transactions = enriched_transactions[
+            max(0, transaction_offset): max(0, transaction_offset) + transaction_limit
+        ]
+    else:
+        page_transactions = enriched_transactions
+
     return {
         "marketStatus": {
             "isOpen": market_status.is_open,
@@ -449,7 +460,8 @@ def get_user_portfolio_state(
         },
         "positions": page_positions,
         "positionsTotal": positions_total,
-        "transactions": enriched_transactions,
+        "transactions": page_transactions,
+        "transactionsTotal": transactions_total,
         "brokers": [
             {
                 "id": b.id,

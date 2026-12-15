@@ -48,6 +48,8 @@ export function PortfolioApp() {
     apply,
     loadMorePositions,
     resetPositions,
+    loadMoreTransactions,
+    resetTransactions,
     deleteTransaction,
     saveSettings,
     changePassword,
@@ -187,6 +189,10 @@ export function PortfolioApp() {
         {activeTab === "transactions" && (
           <TransactionsView
             transactions={portfolio.transactions}
+            transactionsTotal={portfolio.transactionsTotal}
+            hasMore={
+              portfolio.transactions.length < portfolio.transactionsTotal
+            }
             positions={portfolio.positions}
             lang={lang}
             theme={theme}
@@ -195,6 +201,8 @@ export function PortfolioApp() {
               setTxModalOpen(true);
             }}
             onDeleteTransaction={deleteTransaction}
+            onLoadMore={loadMoreTransactions}
+            onReset={resetTransactions}
           />
         )}
 

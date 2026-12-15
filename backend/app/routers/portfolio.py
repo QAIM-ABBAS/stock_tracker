@@ -35,6 +35,8 @@ def portfolio_state(
     refresh: bool = False,
     position_limit: int = 5,
     position_offset: int = 0,
+    transaction_limit: int = 10,
+    transaction_offset: int = 0,
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
@@ -44,12 +46,20 @@ def portfolio_state(
         position_limit = 100
     if position_offset < 0:
         position_offset = 0
+    if transaction_limit < 1:
+        transaction_limit = 10
+    if transaction_limit > 100:
+        transaction_limit = 100
+    if transaction_offset < 0:
+        transaction_offset = 0
     state = get_user_portfolio_state(
         db,
         user.id,
         {"refreshPrices": refresh},
         position_limit=position_limit,
         position_offset=position_offset,
+        transaction_limit=transaction_limit,
+        transaction_offset=transaction_offset,
     )
     return {"user": _user_payload(user), **state}
 
