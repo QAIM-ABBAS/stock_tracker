@@ -166,8 +166,6 @@ export function PortfolioApp() {
             portfolio={portfolio}
             lang={lang}
             theme={theme}
-            selectedPosition={selectedPosition}
-            onSelectSymbol={setSelectedSymbolId}
             onOpenStockDetail={(symbolId) => {
               setSelectedSymbolId(symbolId);
               setActiveTab("stock_detail");

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Language } from "@/i18n/translations";
-import type { EnrichedPositionDTO, PortfolioApiResponse } from "@/types/api";
+import type { PortfolioApiResponse } from "@/types/api";
 import { DashboardTheme } from "./cards/DashboardCard";
 import { KpiCards } from "./cards/KpiCards";
 import { PositionsTable, SortField } from "./cards/PositionsTable";
@@ -10,9 +10,6 @@ interface DashboardProps {
   portfolio: PortfolioApiResponse;
   lang: Language;
   theme: DashboardTheme;
-  /** Position highlighted in the per-stock price history card. */
-  selectedPosition: EnrichedPositionDTO | null;
-  onSelectSymbol: (symbolId: string) => void;
   /** Jump to the stock detail / what-if view. */
   onOpenStockDetail: (symbolId: string) => void;
   onOpenCashModal: () => void;
@@ -30,8 +27,6 @@ export function Dashboard({
   portfolio,
   lang,
   theme,
-  selectedPosition,
-  onSelectSymbol,
   onOpenStockDetail,
   onOpenCashModal,
   onLoadMorePositions,
@@ -77,9 +72,6 @@ export function Dashboard({
         lang={lang}
         theme={theme}
         charts={portfolio.charts}
-        positions={portfolio.positions}
-        selectedPosition={selectedPosition}
-        onSelectSymbol={onSelectSymbol}
       />
     </div>
   );

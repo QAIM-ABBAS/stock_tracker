@@ -6,16 +6,12 @@ import {
   Cell,
   PieChart,
   Pie,
-  ComposedChart,
-  Line,
-  Scatter,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
 } from "recharts";
-import { formatToman, formatPercent, formatNumber } from "@/lib/format";
+import { formatToman, formatPercent } from "@/lib/format";
 import { translations, Language } from "@/i18n/translations";
 
 const ALLOCATION_COLORS = [
@@ -237,129 +233,6 @@ export function PortfolioAllocationDonut({
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-
-interface StockPriceHistoryChartProps {
-  data: Array<{
-    date: string;
-    jalaliDateFa: string;
-    jalaliDateEn: string;
-    priceToman: number;
-    buyMarkerPrice?: number | null;
-    buyShares?: number | null;
-    sellMarkerPrice?: number | null;
-    sellShares?: number | null;
-    source: string;
-  }>;
-  ticker: string;
-  lang: Language;
-  theme: "dark" | "light";
-}
-
-export function StockPriceHistoryChart({
-  data,
-  ticker,
-  lang,
-  theme,
-}: StockPriceHistoryChartProps) {
-  const t = translations[lang];
-  const isDark = theme === "dark";
-  const gridColor = isDark ? "#1E293B" : "#E2E8F0";
-  const textColor = isDark ? "#94A3B8" : "#475569";
-
-  return (
-    <div className="h-72 w-full" dir="ltr">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-          <XAxis
-            dataKey={lang === "fa" ? "jalaliDateFa" : "jalaliDateEn"}
-            tick={{ fill: textColor, fontSize: 11 }}
-          />
-          <YAxis
-            domain={["auto", "auto"]}
-            tick={{ fill: textColor, fontSize: 11 }}
-            tickFormatter={(v) => formatToman(v, lang, 0)}
-            width={75}
-          />
-          <Tooltip
-            content={({ active, payload, label }) => {
-              if (!active || !payload || !payload.length) return null;
-              const row = payload[0].payload;
-              return (
-                <div
-                  dir={lang === "fa" ? "rtl" : "ltr"}
-                  className={`rounded-xl border p-3 shadow-xl text-xs space-y-1.5 ${
-                    isDark
-                      ? "bg-slate-900/95 border-slate-700 text-slate-100"
-                      : "bg-white border-slate-200 text-slate-900"
-                  }`}
-                >
-                  <div className="font-bold border-b border-slate-700/40 pb-1">
-                    {ticker} — {label}
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <span className="text-sky-400">{t.currentPrice}:</span>
-                    <span className="font-mono font-bold tabular-nums">
-                      {formatToman(row.priceToman, lang)} {t.toman}
-                    </span>
-                  </div>
-                  {row.buyMarkerPrice && (
-                    <div className="flex justify-between gap-4 text-emerald-400 font-semibold">
-                      <span>● {t.buyMarker}:</span>
-                      <span className="font-mono tabular-nums">
-                        {formatNumber(row.buyShares, lang)} {t.shares} @{" "}
-                        {formatToman(row.buyMarkerPrice, lang)} {t.toman}
-                      </span>
-                    </div>
-                  )}
-                  {row.sellMarkerPrice && (
-                    <div className="flex justify-between gap-4 text-amber-400 font-semibold">
-                      <span>● {t.sellMarker}:</span>
-                      <span className="font-mono tabular-nums">
-                        {formatNumber(row.sellShares, lang)} {t.shares} @{" "}
-                        {formatToman(row.sellMarkerPrice, lang)} {t.toman}
-                      </span>
-                    </div>
-                  )}
-                  <div className="text-[10px] opacity-60 pt-1">
-                    {lang === "fa" ? "منبع داده قیمت: " : "Data source: "}
-                    {row.source}
-                  </div>
-                </div>
-              );
-            }}
-          />
-          <Legend
-            formatter={(val) => {
-              if (val === "priceToman") return `${ticker} (${t.currentPrice})`;
-              if (val === "buyMarkerPrice") return t.buyMarker;
-              if (val === "sellMarkerPrice") return t.sellMarker;
-              return val;
-            }}
-          />
-          <Line
-            type="monotone"
-            dataKey="priceToman"
-            stroke="#38BDF8"
-            strokeWidth={2.5}
-            dot={{ r: 3, fill: "#38BDF8" }}
-          />
-          <Scatter
-            dataKey="buyMarkerPrice"
-            fill="#10B981"
-            shape="circle"
-          />
-          <Scatter
-            dataKey="sellMarkerPrice"
-            fill="#F59E0B"
-            shape="diamond"
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
     </div>
   );
 }
