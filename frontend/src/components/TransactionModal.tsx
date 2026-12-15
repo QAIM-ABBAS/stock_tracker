@@ -384,510 +384,512 @@ export function TransactionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
-      <div
-        dir={lang === "fa" ? "rtl" : "ltr"}
-        className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
-          isDark
-            ? "bg-slate-900 border-slate-800 text-slate-100"
-            : "bg-white border-slate-200 text-slate-900"
-        }`}
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-slate-700/40">
-          <h3 className="text-lg font-bold">
-            {editTx ? t.txEditModalTitle : t.txModalTitle}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-800/50 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {/* Buy / Sell Tabs */}
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-800/50">
-            <button
-              type="button"
-              onClick={() => setTxType("buy")}
-              className={`py-2 rounded-lg text-sm font-bold transition ${
-                txType === "buy"
-                  ? "bg-emerald-600 text-white shadow"
-                  : "opacity-70 hover:opacity-100"
-              }`}
-            >
-              {t.txTypeBuy}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTxType("sell")}
-              className={`py-2 rounded-lg text-sm font-bold transition ${
-                txType === "sell"
-                  ? "bg-rose-600 text-white shadow"
-                  : "opacity-70 hover:opacity-100"
-              }`}
-            >
-              {t.txTypeSell}
-            </button>
-          </div>
-
-          {/* Searchable Symbol Selector */}
-          <div className="relative" ref={symbolSelectorRef}>
-            <label className="block text-xs font-medium mb-1.5 opacity-80">
-              {t.symbol} (جستجو با نام یا نماد فارسی، مثلاً فباهنر)
-            </label>
-            <div
-              onClick={() => setShowSymbolDropdown(true)}
-              onFocus={() => setShowSymbolDropdown(true)}
-              className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
-                isDark
-                  ? "bg-slate-950 border-slate-700"
-                  : "bg-slate-50 border-slate-300"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-emerald-400">
-                  {selectedSymbol?.ticker}
-                </span>
-                <span className="text-xs opacity-75">
-                  —{" "}
-                  {lang === "fa"
-                    ? selectedSymbol?.nameFa
-                    : selectedSymbol?.nameEn}
-                </span>
-              </div>
-              <span className="text-xs font-mono opacity-75">
-                {formatToman(selectedSymbol?.lastTradePriceToman, lang)}{" "}
-                {t.toman}
-              </span>
-            </div>
-
-            {showSymbolDropdown && (
-              <div
-                className={`absolute z-40 mt-1 w-full rounded-xl border p-2 shadow-2xl max-h-60 overflow-y-auto ${
-                  isDark
-                    ? "bg-slate-900 border-slate-700"
-                    : "bg-white border-slate-200"
-                }`}
-              >
-                <div
-                  className={`flex items-center gap-2 px-2 py-1.5 border-b border-slate-700/40 sticky top-0 z-10 ${
-                    isDark ? "bg-slate-900" : "bg-white"
-                  }`}
-                >
-                  <Search className="w-4 h-4 opacity-60" />
-                  <input
-                    type="text"
-                    value={symbolQuery}
-                    onChange={(e) => setSymbolQuery(e.target.value)}
-                    onFocus={() => setShowSymbolDropdown(true)}
-                    placeholder={
-                      lang === "fa"
-                        ? "جستجوی نماد (فباهنر، فولاد، فملی...)"
-                        : "Search ticker..."
-                    }
-                    className="w-full bg-transparent text-xs focus:outline-none"
-                    autoFocus
-                  />
-                  {searchLoading && (
-                    <span className="text-[10px] text-emerald-400 animate-pulse">
-                      {lang === "fa" ? "در حال جستجو..." : "Searching..."}
-                    </span>
-                  )}
-                  {symbolQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSymbolQuery("")}
-                      className="p-0.5 rounded opacity-60 hover:opacity-100 hover:text-emerald-400 transition"
-                      title={lang === "fa" ? "پاک کردن" : "Clear"}
-                      aria-label={lang === "fa" ? "پاک کردن جستجو" : "Clear search"}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                  {trimmedSymbolQuery && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSymbolSort(
-                            symbolSort === "default" ? "priceAsc" : "default"
-                          )
-                        }
-                        className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
-                        title={t.sortByPrice}
-                      >
-                        {symbolSort === "priceAsc"
-                          ? lang === "fa"
-                            ? "کفتی→گران"
-                            : "Price ↓"
-                          : lang === "fa"
-                            ? "پیش‌فرض"
-                            : "Default"}
-                      </button>
-                      {trimmedSymbolQuery.length >= MIN_SEARCH_CHARS && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            forceSearchRef.current = true;
-                            setSearchNonce((n) => n + 1);
-                          }}
-                          className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
-                          title={t.forceSearch}
-                          aria-label={t.forceSearch}
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-                {displayedSymbols.length === 0 ? (
-                  <div className="px-3 py-2 text-xs opacity-60 text-center">
-                    {searchError ? (
-                      <span className="text-rose-400">{searchError}</span>
-                    ) : searchLoading ? (
-                      lang === "fa" ? "در حال جستجو..." : "Searching..."
-                    ) : trimmedSymbolQuery.length > 0 &&
-                      trimmedSymbolQuery.length < MIN_SEARCH_CHARS ? (
-                      lang === "fa"
-                        ? `حداقل ${MIN_SEARCH_CHARS} حرف تایپ کنید.`
-                        : `Type at least ${MIN_SEARCH_CHARS} characters.`
-                    ) : trimmedSymbolQuery ? (
-                      lang === "fa"
-                        ? "نماد پیدا نشد. نام یا نماد دیگری تست کنید."
-                        : "No symbols found. Try another name or ticker."
-                    ) : lang === "fa"
-                      ? "هیچ نمادی موجود نیست."
-                      : "No symbols available."}
-                  </div>
-                ) : (
-                  displayedSymbols.map((sym) => (
-                    <button
-                      key={sym.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSymbolId(sym.id);
-                        setSelectedSymbolHint(sym);
-                        setPriceInput(sym.lastTradePriceToman);
-                        setShowSymbolDropdown(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs hover:bg-emerald-500/15 transition ${
-                        sym.id === selectedSymbolId ? "bg-emerald-500/20 font-bold" : ""
-                      }`}
-                    >
-                      <div>
-                        <span className="font-bold text-emerald-400">
-                          <HighlightMatch text={sym.ticker} query={trimmedSymbolQuery} />
-                        </span>{" "}
-                        <span className="opacity-80">
-                          (<HighlightMatch
-                            text={lang === "fa" ? sym.nameFa : sym.nameEn}
-                            query={trimmedSymbolQuery}
-                          />)
-                        </span>
-                    </div>
-                    <span className="font-mono tabular-nums">
-                      {formatToman(sym.lastTradePriceToman, lang)} {t.toman}
-                    </span>
-                  </button>
-                ))
-            )}
-          </div>
-            )}
-          </div>
-
-          {/* Broker Selector */}
-          <div>
-            <label className="block text-xs font-medium mb-1.5 opacity-80">
-              {t.brokerLabel}
-            </label>
-            <div
-              onClick={() => setShowBrokerDropdown((s) => !s)}
-              className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
-                isDark
-                  ? "bg-slate-950 border-slate-700"
-                  : "bg-slate-50 border-slate-300"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {selectedBrokerId !== null ? (
-                  <>
-                    <span className="font-bold text-purple-400">
-                      {brokers.find((b) => b.id === selectedBrokerId)?.name}
-                    </span>
-                    <span className="text-xs opacity-75">
-                      {lang === "fa"
-                        ? `خرید: ${formatPercent(new Decimal(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0").mul(100), lang, 4, false)}`
-                        : `Buy: ${formatPercent(new Decimal(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0").mul(100), lang, 4, false)}`}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-purple-400 font-bold">
-                    {lang === "fa" ? "کارگزاری انتخاب نشده" : "No broker selected"}
-                  </span>
-                )}
-              </div>
-              <span className="text-xs font-mono opacity-75">
-                {t.selectBroker}
-              </span>
-            </div>
-
-            {showBrokerDropdown && (
-              <div
-                className={`absolute z-40 mt-1 w-full rounded-xl border p-2 shadow-2xl max-h-60 overflow-y-auto ${
-                  isDark
-                    ? "bg-slate-900 border-slate-700"
-                    : "bg-white border-slate-200"
-                }`}
-              >
-                {(
-                  txType === "sell"
-                    ? brokers.filter((b) => sellEligibleBrokerIds.includes(b.id))
-                    : brokers
-                ).map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedBrokerId(b.id);
-                      setShowBrokerDropdown(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition ${
-                      selectedBrokerId === b.id
-                        ? "bg-purple-500/20 font-bold"
-                        : ""
-                    } ${
-                      b.isDefault ? "border-l-2 border-purple-400" : ""
-                    }`}
-                  >
-                    <div>
-                      <span className={`font-bold ${b.isDefault ? "text-purple-400" : "text-emerald-400"}`}>
-                        {b.name}
-                      </span>
-                      {b.isDefault && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold ml-1">
-                          {lang === "fa" ? "پیش‌فرض" : "Default"}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-xs font-mono opacity-75">
-                      <span>
-                        {lang === "fa"
-                          ? `خرید: ${formatPercent(new Decimal(b.buyFeePct).mul(100), lang, 4, false)}`
-                          : `Buy: ${formatPercent(new Decimal(b.buyFeePct).mul(100), lang, 4, false)}`}
-                      </span>
-                      <span>
-                        {lang === "fa"
-                          ? `فروش: ${formatPercent(new Decimal(b.sellFeePct).mul(100), lang, 4, false)}`
-                          : `Sell: ${formatPercent(new Decimal(b.sellFeePct).mul(100), lang, 4, false)}`}
-                      </span>
-                      <span>
-                        {lang === "fa"
-                          ? `مالیت: ${formatPercent(new Decimal(b.sellTaxPct).mul(100), lang, 4, false)}`
-                          : `Tax: ${formatPercent(new Decimal(b.sellTaxPct).mul(100), lang, 4, false)}`}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-                {brokers.length === 0 && (
-                  <div className="px-3 py-2 text-xs opacity-60 text-center">
-                    {lang === "fa"
-                      ? "هیچ کارگزاری‌ای موجود نیست. ابتدا یک کارگزاری اضافه کنید."
-                      : "No brokers available. Add a broker first."}
-                  </div>
-                )}
-                {txType === "sell" && brokers.length > 0 && sellEligibleBrokerIds.length === 0 && (
-                  <div className="px-3 py-2 text-xs opacity-60 text-center">
-                    {lang === "fa"
-                      ? "هیچ کارگزاری معتبر برای فروش این نماد وجود ندارد. ابتدا این نماد را خریداری کنید."
-                      : "No eligible broker to sell this symbol. Buy this symbol through a broker first."}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Price and Share Count Inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium mb-1.5 opacity-80">
-                {t.unitPriceLabel}
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={
-                  lang === "fa" ? toPersianDigits(priceInput) : priceInput
-                }
-                onChange={(e) =>
-                  setPriceInput(normalizeNumericInput(e.target.value))
-                }
-                className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                  isDark
-                    ? "bg-slate-950 border-slate-700 text-slate-100"
-                    : "bg-white border-slate-300 text-slate-900"
-                }`}
-                required
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium opacity-80">
-                  {t.shareCountLabel}
-                </label>
-                {txType === "sell" && (
-                  <button
-                    type="button"
-                    onClick={() => setSharesInput(String(currentlyHeldShares))}
-                    className="text-[11px] text-emerald-400 hover:underline"
-                  >
-                    {lang === "fa"
-                      ? `موجودی: ${formatNumber(currentlyHeldShares, lang)} سهم`
-                      : `Held: ${formatNumber(currentlyHeldShares, lang)}`}
-                  </button>
-                )}
-              </div>
-              <input
-                type="text"
-                dir="ltr"
-                value={
-                  lang === "fa" ? toPersianDigits(sharesInput) : sharesInput
-                }
-                onChange={(e) =>
-                  setSharesInput(normalizeNumericInput(e.target.value))
-                }
-                className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                  isDark
-                    ? "bg-slate-950 border-slate-700 text-slate-100"
-                    : "bg-white border-slate-300 text-slate-900"
-                }`}
-                required
-              />
-            </div>
-          </div>
-
-          {/* Live Calculation Preview Box for Buy */}
-          {txType === "buy" && buyPreview && (
-            <div
-              className={`rounded-xl border p-3.5 text-xs space-y-2 ${
-                insufficientCash
-                  ? isDark
-                    ? "bg-rose-950/25 border-rose-800/50"
-                    : "bg-rose-50 border-rose-200"
-                  : isDark
-                  ? "bg-emerald-950/25 border-emerald-800/50"
-                  : "bg-emerald-50 border-emerald-200"
-              }`}
-            >
-              <div
-                className={`flex items-center gap-1.5 font-bold ${
-                  insufficientCash ? "text-rose-400" : "text-emerald-400"
-                }`}
-              >
-                {insufficientCash ? (
-                  <AlertCircle className="w-4 h-4" />
-                ) : (
-                  <Calculator className="w-4 h-4" />
-                )}
-                <span>
-                  {insufficientCash
-                    ? lang === "fa"
-                      ? "موجودی نقد برای این خرید کافی نیست:"
-                      : "Insufficient cash for this buy:"
-                    : lang === "fa"
-                    ? "پیش‌نمایش محاسبه خرید (Decimal):"
-                    : "Decimal Buy Calculation Preview:"}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2 pt-1">
-                <div>
-                  <div className="opacity-70">{t.computedSharesPreview}</div>
-                  <div className="font-mono font-bold text-sm text-emerald-400 tabular-nums mt-0.5">
-                    {formatNumber(buyPreview.shares, lang)} {t.shares}
-                  </div>
-                </div>
-                <div>
-                  <div className="opacity-70">{t.computedCostPreview}</div>
-                  <div className="font-mono font-bold text-sm tabular-nums mt-0.5">
-                    {formatToman(buyPreview.costWithFeesToman, lang)}{" "}
-                    {t.toman}
-                  </div>
-                </div>
-                <div>
-                  <div className="opacity-70">{t.cashBalance}</div>
-                  <div
-                    className={`font-mono font-bold text-sm tabular-nums mt-0.5 ${
-                      insufficientCash ? "text-rose-400" : "text-amber-400"
-                    }`}
-                  >
-                    {formatToman(availableCashToman || "0", lang)} {t.toman}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Jalali Datepicker (optional: empty means today) */}
-          <JalaliDatePicker
-            value={jalaliDate}
-            onChange={setJalaliDate}
-            lang={lang}
-            theme={theme}
-            label={t.jalaliDateLabel}
-            optional
-          />
-
-          {/* Optional Note */}
-          <div>
-            <label className="block text-xs font-medium mb-1.5 opacity-80">
-              {t.txNoteLabel}
-            </label>
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={
-                lang === "fa"
-                  ? "مثلاً خرید پله اول بر اساس گزارش کدال..."
-                  : "Optional note..."
-              }
-              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                isDark
-                  ? "bg-slate-950 border-slate-700 text-slate-100"
-                  : "bg-white border-slate-300 text-slate-900"
-              }`}
-            />
-          </div>
-
-          {errorMsg && (
-            <div className="flex items-center gap-2 rounded-lg bg-rose-500/15 border border-rose-500/40 p-3 text-xs text-rose-400">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-3 pt-2">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm">
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div
+          dir={lang === "fa" ? "rtl" : "ltr"}
+          className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
+            isDark
+              ? "bg-slate-900 border-slate-800 text-slate-100"
+              : "bg-white border-slate-200 text-slate-900"
+          }`}
+        >
+          <div className="flex items-center justify-between pb-4 border-b border-slate-700/40">
+            <h3 className="text-lg font-bold">
+              {editTx ? t.txEditModalTitle : t.txModalTitle}
+            </h3>
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium border border-slate-700 hover:bg-slate-800/50 transition"
+              className="p-1.5 rounded-lg hover:bg-slate-800/50 transition"
             >
-              {t.cancel}
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || insufficientCash}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{submitting ? "..." : t.submitTx}</span>
+              <X className="w-5 h-5" />
             </button>
           </div>
-        </form>
+
+          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            {/* Buy / Sell Tabs */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-800/50">
+              <button
+                type="button"
+                onClick={() => setTxType("buy")}
+                className={`py-2 rounded-lg text-sm font-bold transition ${
+                  txType === "buy"
+                    ? "bg-emerald-600 text-white shadow"
+                    : "opacity-70 hover:opacity-100"
+                }`}
+              >
+                {t.txTypeBuy}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTxType("sell")}
+                className={`py-2 rounded-lg text-sm font-bold transition ${
+                  txType === "sell"
+                    ? "bg-rose-600 text-white shadow"
+                    : "opacity-70 hover:opacity-100"
+                }`}
+              >
+                {t.txTypeSell}
+              </button>
+            </div>
+
+            {/* Searchable Symbol Selector */}
+            <div className="relative" ref={symbolSelectorRef}>
+              <label className="block text-xs font-medium mb-1.5 opacity-80">
+                {t.symbol} (جستجو با نام یا نماد فارسی، مثلاً فباهنر)
+              </label>
+              <div
+                onClick={() => setShowSymbolDropdown(true)}
+                onFocus={() => setShowSymbolDropdown(true)}
+                className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
+                  isDark
+                    ? "bg-slate-950 border-slate-700"
+                    : "bg-slate-50 border-slate-300"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-emerald-400">
+                    {selectedSymbol?.ticker}
+                  </span>
+                  <span className="text-xs opacity-75">
+                    —{" "}
+                    {lang === "fa"
+                      ? selectedSymbol?.nameFa
+                      : selectedSymbol?.nameEn}
+                  </span>
+                </div>
+                <span className="text-xs font-mono opacity-75">
+                  {formatToman(selectedSymbol?.lastTradePriceToman, lang)}{" "}
+                  {t.toman}
+                </span>
+              </div>
+
+              {showSymbolDropdown && (
+                <div
+                  className={`absolute z-40 mt-1 w-full rounded-xl border p-2 shadow-2xl max-h-60 overflow-y-auto ${
+                    isDark
+                      ? "bg-slate-900 border-slate-700"
+                      : "bg-white border-slate-200"
+                  }`}
+                >
+                  <div
+                    className={`flex items-center gap-2 px-2 py-1.5 border-b border-slate-700/40 sticky top-0 z-10 ${
+                      isDark ? "bg-slate-900" : "bg-white"
+                    }`}
+                  >
+                    <Search className="w-4 h-4 opacity-60" />
+                    <input
+                      type="text"
+                      value={symbolQuery}
+                      onChange={(e) => setSymbolQuery(e.target.value)}
+                      onFocus={() => setShowSymbolDropdown(true)}
+                      placeholder={
+                        lang === "fa"
+                          ? "جستجوی نماد (فباهنر، فولاد، فملی...)"
+                          : "Search ticker..."
+                      }
+                      className="w-full bg-transparent text-xs focus:outline-none"
+                      autoFocus
+                    />
+                    {searchLoading && (
+                      <span className="text-[10px] text-emerald-400 animate-pulse">
+                        {lang === "fa" ? "در حال جستجو..." : "Searching..."}
+                      </span>
+                    )}
+                    {symbolQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSymbolQuery("")}
+                        className="p-0.5 rounded opacity-60 hover:opacity-100 hover:text-emerald-400 transition"
+                        title={lang === "fa" ? "پاک کردن" : "Clear"}
+                        aria-label={lang === "fa" ? "پاک کردن جستجو" : "Clear search"}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                    {trimmedSymbolQuery && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSymbolSort(
+                              symbolSort === "default" ? "priceAsc" : "default"
+                            )
+                          }
+                          className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
+                          title={t.sortByPrice}
+                        >
+                          {symbolSort === "priceAsc"
+                            ? lang === "fa"
+                              ? "کفتی→گران"
+                              : "Price ↓"
+                            : lang === "fa"
+                              ? "پیش‌فرض"
+                              : "Default"}
+                        </button>
+                        {trimmedSymbolQuery.length >= MIN_SEARCH_CHARS && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              forceSearchRef.current = true;
+                              setSearchNonce((n) => n + 1);
+                            }}
+                            className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
+                            title={t.forceSearch}
+                            aria-label={t.forceSearch}
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {displayedSymbols.length === 0 ? (
+                    <div className="px-3 py-2 text-xs opacity-60 text-center">
+                      {searchError ? (
+                        <span className="text-rose-400">{searchError}</span>
+                      ) : searchLoading ? (
+                        lang === "fa" ? "در حال جستجو..." : "Searching..."
+                      ) : trimmedSymbolQuery.length > 0 &&
+                        trimmedSymbolQuery.length < MIN_SEARCH_CHARS ? (
+                        lang === "fa"
+                          ? `حداقل ${MIN_SEARCH_CHARS} حرف تایپ کنید.`
+                          : `Type at least ${MIN_SEARCH_CHARS} characters.`
+                      ) : trimmedSymbolQuery ? (
+                        lang === "fa"
+                          ? "نماد پیدا نشد. نام یا نماد دیگری تست کنید."
+                          : "No symbols found. Try another name or ticker."
+                      ) : lang === "fa"
+                        ? "هیچ نمادی موجود نیست."
+                        : "No symbols available."}
+                    </div>
+                  ) : (
+                    displayedSymbols.map((sym) => (
+                      <button
+                        key={sym.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSymbolId(sym.id);
+                          setSelectedSymbolHint(sym);
+                          setPriceInput(sym.lastTradePriceToman);
+                          setShowSymbolDropdown(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs hover:bg-emerald-500/15 transition ${
+                          sym.id === selectedSymbolId ? "bg-emerald-500/20 font-bold" : ""
+                        }`}
+                      >
+                        <div>
+                          <span className="font-bold text-emerald-400">
+                            <HighlightMatch text={sym.ticker} query={trimmedSymbolQuery} />
+                          </span>{" "}
+                          <span className="opacity-80">
+                            (<HighlightMatch
+                              text={lang === "fa" ? sym.nameFa : sym.nameEn}
+                              query={trimmedSymbolQuery}
+                            />)
+                          </span>
+                        </div>
+                        <span className="font-mono tabular-nums">
+                          {formatToman(sym.lastTradePriceToman, lang)} {t.toman}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Broker Selector */}
+            <div className="relative">
+              <label className="block text-xs font-medium mb-1.5 opacity-80">
+                {t.brokerLabel}
+              </label>
+              <div
+                onClick={() => setShowBrokerDropdown((s) => !s)}
+                className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
+                  isDark
+                    ? "bg-slate-950 border-slate-700"
+                    : "bg-slate-50 border-slate-300"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {selectedBrokerId !== null ? (
+                    <>
+                      <span className="font-bold text-purple-400">
+                        {brokers.find((b) => b.id === selectedBrokerId)?.name}
+                      </span>
+                      <span className="text-xs opacity-75">
+                        {lang === "fa"
+                          ? `خرید: ${formatPercent(new Decimal(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0").mul(100), lang, 4, false)}`
+                          : `Buy: ${formatPercent(new Decimal(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0").mul(100), lang, 4, false)}`}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-purple-400 font-bold">
+                      {lang === "fa" ? "کارگزاری انتخاب نشده" : "No broker selected"}
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs font-mono opacity-75">
+                  {t.selectBroker}
+                </span>
+              </div>
+
+              {showBrokerDropdown && (
+                <div
+                  className={`absolute z-40 mt-1 w-full rounded-xl border p-2 shadow-2xl max-h-60 overflow-y-auto ${
+                    isDark
+                      ? "bg-slate-900 border-slate-700"
+                      : "bg-white border-slate-200"
+                  }`}
+                >
+                  {(
+                    txType === "sell"
+                      ? brokers.filter((b) => sellEligibleBrokerIds.includes(b.id))
+                      : brokers
+                  ).map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBrokerId(b.id);
+                        setShowBrokerDropdown(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition ${
+                        selectedBrokerId === b.id
+                          ? "bg-purple-500/20 font-bold"
+                          : ""
+                      } ${
+                        b.isDefault ? "border-l-2 border-purple-400" : ""
+                      }`}
+                    >
+                      <div>
+                        <span className={`font-bold ${b.isDefault ? "text-purple-400" : "text-emerald-400"}`}>
+                          {b.name}
+                        </span>
+                        {b.isDefault && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold ml-1">
+                            {lang === "fa" ? "پیش‌فرض" : "Default"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs font-mono opacity-75">
+                        <span>
+                          {lang === "fa"
+                            ? `خرید: ${formatPercent(new Decimal(b.buyFeePct).mul(100), lang, 4, false)}`
+                            : `Buy: ${formatPercent(new Decimal(b.buyFeePct).mul(100), lang, 4, false)}`}
+                        </span>
+                        <span>
+                          {lang === "fa"
+                            ? `فروش: ${formatPercent(new Decimal(b.sellFeePct).mul(100), lang, 4, false)}`
+                            : `Sell: ${formatPercent(new Decimal(b.sellFeePct).mul(100), lang, 4, false)}`}
+                        </span>
+                        <span>
+                          {lang === "fa"
+                            ? `مالیت: ${formatPercent(new Decimal(b.sellTaxPct).mul(100), lang, 4, false)}`
+                            : `Tax: ${formatPercent(new Decimal(b.sellTaxPct).mul(100), lang, 4, false)}`}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                  {brokers.length === 0 && (
+                    <div className="px-3 py-2 text-xs opacity-60 text-center">
+                      {lang === "fa"
+                        ? "هیچ کارگزاری‌ای موجود نیست. ابتدا یک کارگزاری اضافه کنید."
+                        : "No brokers available. Add a broker first."}
+                    </div>
+                  )}
+                  {txType === "sell" && brokers.length > 0 && sellEligibleBrokerIds.length === 0 && (
+                    <div className="px-3 py-2 text-xs opacity-60 text-center">
+                      {lang === "fa"
+                        ? "هیچ کارگزاری معتبر برای فروش این نماد وجود ندارد. ابتدا این نماد را خریداری کنید."
+                        : "No eligible broker to sell this symbol. Buy this symbol through a broker first."}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Price and Share Count Inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium mb-1.5 opacity-80">
+                  {t.unitPriceLabel}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={
+                    lang === "fa" ? toPersianDigits(priceInput) : priceInput
+                  }
+                  onChange={(e) =>
+                    setPriceInput(normalizeNumericInput(e.target.value))
+                  }
+                  className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                    isDark
+                      ? "bg-slate-950 border-slate-700 text-slate-100"
+                      : "bg-white border-slate-300 text-slate-900"
+                  }`}
+                  required
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-medium opacity-80">
+                    {t.shareCountLabel}
+                  </label>
+                  {txType === "sell" && (
+                    <button
+                      type="button"
+                      onClick={() => setSharesInput(String(currentlyHeldShares))}
+                      className="text-[11px] text-emerald-400 hover:underline"
+                    >
+                      {lang === "fa"
+                        ? `موجودی: ${formatNumber(currentlyHeldShares, lang)} سهم`
+                        : `Held: ${formatNumber(currentlyHeldShares, lang)}`}
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={
+                    lang === "fa" ? toPersianDigits(sharesInput) : sharesInput
+                  }
+                  onChange={(e) =>
+                    setSharesInput(normalizeNumericInput(e.target.value))
+                  }
+                  className={`w-full rounded-lg border px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                    isDark
+                      ? "bg-slate-950 border-slate-700 text-slate-100"
+                      : "bg-white border-slate-300 text-slate-900"
+                  }`}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Live Calculation Preview Box for Buy */}
+            {txType === "buy" && buyPreview && (
+              <div
+                className={`rounded-xl border p-3.5 text-xs space-y-2 ${
+                  insufficientCash
+                    ? isDark
+                      ? "bg-rose-950/25 border-rose-800/50"
+                      : "bg-rose-50 border-rose-200"
+                    : isDark
+                    ? "bg-emerald-950/25 border-emerald-800/50"
+                    : "bg-emerald-50 border-emerald-200"
+                }`}
+              >
+                <div
+                  className={`flex items-center gap-1.5 font-bold ${
+                    insufficientCash ? "text-rose-400" : "text-emerald-400"
+                  }`}
+                >
+                  {insufficientCash ? (
+                    <AlertCircle className="w-4 h-4" />
+                  ) : (
+                    <Calculator className="w-4 h-4" />
+                  )}
+                  <span>
+                    {insufficientCash
+                      ? lang === "fa"
+                        ? "موجودی نقد برای این خرید کافی نیست:"
+                        : "Insufficient cash for this buy:"
+                      : lang === "fa"
+                      ? "پیش‌نمایش محاسبه خرید (Decimal):"
+                      : "Decimal Buy Calculation Preview:"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div>
+                    <div className="opacity-70">{t.computedSharesPreview}</div>
+                    <div className="font-mono font-bold text-sm text-emerald-400 tabular-nums mt-0.5">
+                      {formatNumber(buyPreview.shares, lang)} {t.shares}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="opacity-70">{t.computedCostPreview}</div>
+                    <div className="font-mono font-bold text-sm tabular-nums mt-0.5">
+                      {formatToman(buyPreview.costWithFeesToman, lang)}{" "}
+                      {t.toman}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="opacity-70">{t.cashBalance}</div>
+                    <div
+                      className={`font-mono font-bold text-sm tabular-nums mt-0.5 ${
+                        insufficientCash ? "text-rose-400" : "text-amber-400"
+                      }`}
+                    >
+                      {formatToman(availableCashToman || "0", lang)} {t.toman}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Jalali Datepicker (optional: empty means today) */}
+            <JalaliDatePicker
+              value={jalaliDate}
+              onChange={setJalaliDate}
+              lang={lang}
+              theme={theme}
+              label={t.jalaliDateLabel}
+              optional
+            />
+
+            {/* Optional Note */}
+            <div>
+              <label className="block text-xs font-medium mb-1.5 opacity-80">
+                {t.txNoteLabel}
+              </label>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={
+                  lang === "fa"
+                    ? "مثلاً خرید پله اول بر اساس گزارش کدال..."
+                    : "Optional note..."
+                }
+                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                  isDark
+                    ? "bg-slate-950 border-slate-700 text-slate-100"
+                    : "bg-white border-slate-300 text-slate-900"
+                }`}
+              />
+            </div>
+
+            {errorMsg && (
+              <div className="flex items-center gap-2 rounded-lg bg-rose-500/15 border border-rose-500/40 p-3 text-xs text-rose-400">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg text-xs font-medium border border-slate-700 hover:bg-slate-800/50 transition"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || insufficientCash}
+                className="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{submitting ? "..." : t.submitTx}</span>
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );
