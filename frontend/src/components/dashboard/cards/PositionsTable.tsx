@@ -125,7 +125,6 @@ export function PositionsTable({
               <th className="py-3 px-3 text-start">{t.currentValue}</th>
               <th className="py-3 px-3 text-start">{t.unrealizedPl}</th>
               <th className="py-3 px-3 text-start">{t.realizedPl}</th>
-              <th className="py-3 px-4 text-end">{t.actions}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/40">
@@ -136,23 +135,25 @@ export function PositionsTable({
               return (
                 <tr
                   key={pos.symbolId}
-                  className={`transition ${
+                  onClick={() => onOpenStockDetail(pos.symbolId)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenStockDetail(pos.symbolId);
+                    }
+                  }}
+                  tabIndex={0}
+                  className={`group cursor-pointer transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${
                     isDark ? "hover:bg-slate-800/35" : "hover:bg-slate-50"
                   }`}
                 >
                   <td className="py-3.5 px-4">
-                    <button
-                      type="button"
-                      onClick={() => onOpenStockDetail(pos.symbolId)}
-                      className="text-start group"
-                    >
-                      <div className="font-extrabold text-sm text-emerald-400 group-hover:underline">
-                        {pos.ticker}
-                      </div>
-                      <div className="text-[11px] opacity-65">
-                        {lang === "fa" ? pos.nameFa : pos.nameEn}
-                      </div>
-                    </button>
+                    <div className="font-extrabold text-sm text-emerald-400 group-hover:underline">
+                      {pos.ticker}
+                    </div>
+                    <div className="text-[11px] opacity-65">
+                      {lang === "fa" ? pos.nameFa : pos.nameEn}
+                    </div>
                   </td>
 
                   <td className="py-3.5 px-3 font-mono font-bold tabular-nums">
@@ -230,20 +231,6 @@ export function PositionsTable({
                     >
                       {formatToman(m.realizedPlToman, lang)} {t.toman}
                     </span>
-                  </td>
-
-                  <td className="py-3.5 px-4 text-end">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onOpenStockDetail(pos.symbolId)}
-                        className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 font-semibold transition"
-                      >
-                        {lang === "fa"
-                          ? "جزئیات و شبیه‌ساز"
-                          : "Detail / What-If"}
-                      </button>
-                    </div>
                   </td>
                 </tr>
               );

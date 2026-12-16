@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
+import { Navigate, Route, Routes, useMatch, useNavigate } from "react-router-dom";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { Language } from "@/i18n/translations";
+import { routes } from "@/lib/routes";
 import type { PortfolioApiResponse } from "@/types/api";
-import type { ActiveTab, Theme } from "@/types/ui";
+import type { Theme } from "@/types/ui";
 import { Dashboard } from "./dashboard";
 import { StockDetailView } from "./stock-detail/StockDetailView";
 import { TransactionsView } from "./transactions/TransactionsView";
@@ -17,15 +19,19 @@ import { TransactionModal, EditableTransaction } from "./TransactionModal";
 import { CashModal } from "./CashModal";
 
 /**
- * App shell: owns the UI preferences (language, theme, active tab, selection),
- * the toast, and the modal visibility. Data and every backend write live in
- * `usePortfolio`; the views themselves are self-contained.
+ * App shell: owns the UI preferences (language, theme), the toast, and the modal
+ * visibility. The active view comes from the browser URL, so the back/forward
+ * buttons work and every view can be linked to. Data and every backend write
+ * live in `usePortfolio`; the views themselves are self-contained.
  */
 export function PortfolioApp() {
   const [lang, setLang] = useState<Language>("fa");
   const [theme, setTheme] = useState<Theme>("light");
-  const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
-  const [selectedSymbolId, setSelectedSymbolId] = useState<string>("");
+
+  const navigate = useNavigate();
+  // The open symbol (if any) is part of the URL: /stocks/:symbolId
+  const stockMatch = useMatch("/stocks/:symbolId");
+  const openSymbolId = stockMatch?.params.symbolId ?? null;
 
   // Modal & toast state
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -64,23 +70,28 @@ export function PortfolioApp() {
 
   const isDark = theme === "dark";
 
-  // Keep the selection pointing at a position that still exists.
+  // Deep links can point at a position that is not on the first page yet, so keep
+  // pulling pages until it shows up (each page is guarded against re-requesting).
+  const lastAutoLoadRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!portfolio?.positions.length) return;
-    setSelectedSymbolId((prev) =>
-      portfolio.positions.some((p) => p.symbolId === prev)
-        ? prev
-        : portfolio.positions[0].symbolId
-    );
-  }, [portfolio]);
+    if (!openSymbolId || !portfolio) return;
+    if (portfolio.positions.some((p) => p.symbolId === openSymbolId)) return;
+    if (portfolio.positions.length >= portfolio.positionsTotal) return;
+    const key = `${openSymbolId}:${portfolio.positions.length}`;
+    if (lastAutoLoadRef.current === key) return;
+    lastAutoLoadRef.current = key;
+    void loadMorePositions();
+  }, [openSymbolId, portfolio, loadMorePositions]);
 
   const selectedPosition = useMemo(() => {
     if (!portfolio?.positions.length) return null;
-    return (
-      portfolio.positions.find((p) => p.symbolId === selectedSymbolId) ||
-      portfolio.positions[0]
-    );
-  }, [portfolio, selectedSymbolId]);
+    if (openSymbolId) {
+      return (
+        portfolio.positions.find((p) => p.symbolId === openSymbolId) ?? null
+      );
+    }
+    return portfolio.positions[0];
+  }, [portfolio, openSymbolId]);
 
   // Held shares map for TransactionModal
   const heldSharesBySymbolId = useMemo(() => {
@@ -144,7 +155,9 @@ export function PortfolioApp() {
         onRefresh={() => refresh(true)}
         onAddTransaction={() => {
           setEditTx(null);
-          setTxDefaultSymbolId(selectedSymbolId);
+          setTxDefaultSymbolId(
+            openSymbolId ?? portfolio.positions[0]?.symbolId ?? null
+          );
           setTxModalOpen(true);
         }}
         onOpenCashModal={() => setCashModalOpen(true)}
@@ -155,78 +168,109 @@ export function PortfolioApp() {
       <AppSidebar
         lang={lang}
         theme={theme}
-        activeTab={activeTab}
         username={portfolio.user.username}
-        onSelectTab={setActiveTab}
         onLogout={logout}
       />
 
-      {/* Main Content Container */}
+      {/* Main Content Container — the URL decides which view renders */}
       <main className="max-w-[1600px] pl-72 pr-4 sm:pr-6 py-6 space-y-6">
-        {activeTab === "dashboard" && (
-          <Dashboard
-            portfolio={portfolio}
-            lang={lang}
-            theme={theme}
-            onOpenStockDetail={(symbolId) => {
-              setSelectedSymbolId(symbolId);
-              setActiveTab("stock_detail");
-            }}
-            onOpenCashModal={() => setCashModalOpen(true)}
-            onLoadMorePositions={loadMorePositions}
-            onResetPositions={resetPositions}
+        <Routes>
+          <Route
+            path="/"
+            element={<Navigate to={routes.dashboard} replace />}
           />
-        )}
 
-        {activeTab === "stock_detail" && selectedPosition && (
-          <StockDetailView
-            position={selectedPosition}
-            lang={lang}
-            theme={theme}
-          />
-        )}
-
-        {activeTab === "transactions" && (
-          <TransactionsView
-            transactions={portfolio.transactions}
-            transactionsTotal={portfolio.transactionsTotal}
-            hasMore={
-              portfolio.transactions.length < portfolio.transactionsTotal
+          <Route
+            path={routes.dashboard}
+            element={
+              <Dashboard
+                portfolio={portfolio}
+                lang={lang}
+                theme={theme}
+                onOpenStockDetail={(symbolId) =>
+                  navigate(routes.stockDetail(symbolId))
+                }
+                onOpenCashModal={() => setCashModalOpen(true)}
+                onLoadMorePositions={loadMorePositions}
+                onResetPositions={resetPositions}
+              />
             }
-            positions={portfolio.positions}
-            lang={lang}
-            theme={theme}
-            onEditTransaction={(tx) => {
-              setEditTx(tx);
-              setTxModalOpen(true);
-            }}
-            onDeleteTransaction={deleteTransaction}
-            onLoadMore={loadMoreTransactions}
-            onReset={resetTransactions}
           />
-        )}
 
-        {activeTab === "brokers" && (
-          <BrokersView
-            brokers={portfolio.brokers}
-            lang={lang}
-            theme={theme}
-            onCreate={createBroker}
-            onUpdate={updateBroker}
-            onDelete={deleteBroker}
-            onSetDefault={setDefaultBroker}
+          <Route
+            path="/stocks/:symbolId"
+            element={
+              selectedPosition ? (
+                <StockDetailView
+                  position={selectedPosition}
+                  lang={lang}
+                  theme={theme}
+                />
+              ) : portfolio.positions.length < portfolio.positionsTotal ? (
+                <InlineLoader />
+              ) : (
+                // Unknown symbol (or it was sold off): fall back to the dashboard.
+                <Navigate to={routes.dashboard} replace />
+              )
+            }
           />
-        )}
 
-        {activeTab === "settings" && (
-          <SettingsView
-            settings={portfolio.settings}
-            lang={lang}
-            theme={theme}
-            onSaveSettings={saveSettings}
-            onChangePassword={changePassword}
+          <Route
+            path={routes.transactions}
+            element={
+              <TransactionsView
+                transactions={portfolio.transactions}
+                transactionsTotal={portfolio.transactionsTotal}
+                hasMore={
+                  portfolio.transactions.length < portfolio.transactionsTotal
+                }
+                positions={portfolio.positions}
+                lang={lang}
+                theme={theme}
+                onOpenStockDetail={(symbolId) =>
+                  navigate(routes.stockDetail(symbolId))
+                }
+                onEditTransaction={(tx) => {
+                  setEditTx(tx);
+                  setTxModalOpen(true);
+                }}
+                onDeleteTransaction={deleteTransaction}
+                onLoadMore={loadMoreTransactions}
+                onReset={resetTransactions}
+              />
+            }
           />
-        )}
+
+          <Route
+            path={routes.brokers}
+            element={
+              <BrokersView
+                brokers={portfolio.brokers}
+                lang={lang}
+                theme={theme}
+                onCreate={createBroker}
+                onUpdate={updateBroker}
+                onDelete={deleteBroker}
+                onSetDefault={setDefaultBroker}
+              />
+            }
+          />
+
+          <Route
+            path={routes.settings}
+            element={
+              <SettingsView
+                settings={portfolio.settings}
+                lang={lang}
+                theme={theme}
+                onSaveSettings={saveSettings}
+                onChangePassword={changePassword}
+              />
+            }
+          />
+
+          <Route path="*" element={<Navigate to={routes.dashboard} replace />} />
+        </Routes>
       </main>
 
       {/* Buy / Sell Transaction Modal */}
@@ -274,3 +318,13 @@ export function PortfolioApp() {
     </div>
   );
 }
+
+/** Small in-content spinner, used while a deep-linked position is being paged in. */
+function InlineLoader() {
+  return (
+    <div className="flex items-center justify-center py-24">
+      <div className="w-8 h-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+    </div>
+  );
+}
+

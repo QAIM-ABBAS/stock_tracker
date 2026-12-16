@@ -3,18 +3,17 @@ import {
   BarChart3,
   Layers,
   LogOut,
-  Sliders,
 } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 import { translations, Language } from "@/i18n/translations";
-import type { ActiveTab, Theme } from "@/types/ui";
+import { routes } from "@/lib/routes";
+import type { Theme } from "@/types/ui";
 
 interface AppSidebarProps {
   lang: Language;
   theme: Theme;
-  activeTab: ActiveTab;
   /** Shown in the logout tooltip. */
   username: string;
-  onSelectTab: (tab: ActiveTab) => void;
   onLogout: () => void;
 }
 
@@ -22,23 +21,37 @@ interface AppSidebarProps {
 export function AppSidebar({
   lang,
   theme,
-  activeTab,
   username,
-  onSelectTab,
   onLogout,
 }: AppSidebarProps) {
   const t = translations[lang];
   const isDark = theme === "dark";
+  const { pathname } = useLocation();
 
   const navItems: Array<{
-    id: ActiveTab;
+    to: string;
     label: string;
     icon: typeof BarChart3;
+    isActive: boolean;
   }> = [
-    { id: "dashboard", label: t.navDashboard, icon: BarChart3 },
-    { id: "stock_detail", label: t.navStockDetail, icon: Sliders },
-    { id: "transactions", label: t.navTransactions, icon: Layers },
-    { id: "brokers", label: t.navBrokers, icon: Settings },
+    {
+      to: routes.dashboard,
+      label: t.navDashboard,
+      icon: BarChart3,
+      isActive: pathname === routes.dashboard,
+    },
+    {
+      to: routes.transactions,
+      label: t.navTransactions,
+      icon: Layers,
+      isActive: pathname === routes.transactions,
+    },
+    {
+      to: routes.brokers,
+      label: t.navBrokers,
+      icon: Settings,
+      isActive: pathname === routes.brokers,
+    },
   ];
 
   return (
@@ -54,12 +67,11 @@ export function AppSidebar({
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            const isActive = item.isActive;
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
+              <Link
+                key={item.label}
+                to={item.to}
                 className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                   isActive
                     ? "bg-emerald-500/20 text-emerald-400"
@@ -68,7 +80,7 @@ export function AppSidebar({
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 <span>{item.label}</span>
-              </button>
+              </Link>
             );
           })}
         </nav>
@@ -82,20 +94,21 @@ export function AppSidebar({
           }`}
         >
           <div className="space-y-2">
-            {/* Settings Button */}
-            <button
-              type="button"
-              onClick={() => onSelectTab("settings")}
+            {/* Settings Link */}
+            <Link
+              to={routes.settings}
               className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border transition ${
-                isDark
-                  ? "bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800"
-                  : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                pathname === routes.settings
+                  ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
+                  : isDark
+                    ? "bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800"
+                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
               }`}
               title={t.navSettings}
             >
               <Settings className="w-4 h-4" />
               <span>{t.navSettings}</span>
-            </button>
+            </Link>
             {/* Logout Button */}
             <button
               type="button"

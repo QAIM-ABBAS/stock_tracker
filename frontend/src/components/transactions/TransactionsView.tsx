@@ -20,6 +20,7 @@ interface TransactionsViewProps {
   positions: EnrichedPositionDTO[];
   lang: Language;
   theme: Theme;
+  onOpenStockDetail: (symbolId: string) => void;
   onEditTransaction: (tx: EditableTransaction) => void;
   onDeleteTransaction: (id: string) => Promise<boolean>;
   onLoadMore: () => void;
@@ -32,6 +33,7 @@ export function TransactionsView({
   positions,
   lang,
   theme,
+  onOpenStockDetail,
   onEditTransaction,
   onDeleteTransaction,
   onLoadMore,
@@ -131,8 +133,15 @@ export function TransactionsView({
                   <td className="py-3 px-4 font-mono">
                     {lang === "fa" ? tx.jalaliDateFa : tx.jalaliDateEn}
                   </td>
-                  <td className="py-3 px-3 font-bold text-emerald-400">
-                    {tx.ticker}
+                  <td className="py-3 px-3 font-bold">
+                    <button
+                      type="button"
+                      onClick={() => onOpenStockDetail(tx.symbolId)}
+                      className="text-emerald-400 hover:underline"
+                      title={tx.ticker}
+                    >
+                      {tx.ticker}
+                    </button>
                   </td>
                   <td className="py-3 px-3">
                     <span
