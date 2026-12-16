@@ -10,14 +10,13 @@ TypeScript + Tailwind CSS v4 built with Vite.
 backend/    FastAPI service — the only owner of the database, auth, Decimal math
             and TSETMC quotes.
 frontend/   Vite SPA — presentation only; every number arrives pre-formatted from the API.
-deploy/     Production runbook + host nginx edge config (TLS, backups, troubleshooting).
 ```
 
 ## Quick start
 
 ```powershell
 # 1. Backend (repository root)
-copy .env.example .env                       # then set DATABASE_URL + JWT_SECRET
+copy .env.example .env                       # set DATABASE_URL; use COOKIE_SECURE=0 for local HTTP
 python -m alembic -c backend/alembic.ini upgrade head
 python -m uvicorn backend.app.main:app --reload --port 8000
 
@@ -41,16 +40,20 @@ cd frontend; npm run typecheck; npm run lint; npm run build
 
 ## Production (Docker Compose)
 
+`.env` is shared with local development; for production set `POSTGRES_USER`,
+`POSTGRES_PASSWORD`, `POSTGRES_DB`, `FRONTEND_PORT`, `JWT_SECRET`, and
+`COOKIE_SECURE=1` (see `.env.example`).
+
 ```bash
-cp .env.example .env        # set POSTGRES_PASSWORD, JWT_SECRET, COOKIE_SECURE=1
+cp .env.example .env        # then edit the production values above
 docker compose up -d --build
 ```
 
 Three containers (PostgreSQL, FastAPI, static nginx frontend) with the frontend
-published on `127.0.0.1:8080`; a host-level nginx terminates TLS and proxies to it.
-Migrations run automatically on backend start. The full runbook — DNS, certbot,
-renewals, backups, updates, troubleshooting — is in [`deploy/README.md`](deploy/README.md),
-and the edge config is [`deploy/nginx/portfolio.conf`](deploy/nginx/portfolio.conf).
+published on `127.0.0.1:${FRONTEND_PORT}` (8082 in `.env.example`); a host-level
+nginx terminates TLS and proxies to that port. Migrations run automatically on
+backend start. Compose healthchecks probe the API at `/api/health` and the frontend
+nginx at `/healthz`.
 
 ## API surface
 

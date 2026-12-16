@@ -29,7 +29,7 @@ frontend/
 │   │   └── translations.ts          # Full Persian (fa) and English (en) dictionary
 │   └── types/
 │       └── api.ts                   # Wire types for the FastAPI JSON payloads
-├── nginx/nginx.conf                 # Static hosting + /api reverse proxy (container)
+├── nginx.conf                       # Static hosting + /api reverse proxy (container)
 └── Dockerfile                       # node build -> nginx:alpine static image
 
 backend/                             # FastAPI service (see backend/README.md)
@@ -103,7 +103,8 @@ These figures are asserted end-to-end in `backend/tests/test_api.py` (API) and
 ## 3. Configuration
 
 Configuration now lives with the backend (see `.env.example` in the repository root):
-`DATABASE_URL`, `JWT_SECRET`, `ANTHROPIC_API_KEY`, `CORS_ORIGINS`.
+`JWT_SECRET`, `CORS_ORIGINS`, `COOKIE_SECURE`, `SEED_SYMBOLS`, local `DATABASE_URL`,
+and the Compose-only `POSTGRES_*` / `FRONTEND_PORT` values.
 
 The frontend only needs one optional variable when the API is not on
 `http://127.0.0.1:8000` during `npm run dev` / `npm run preview`:
@@ -146,26 +147,24 @@ Other scripts:
 
 `docker compose up -d --build` starts three containers: PostgreSQL, FastAPI
 (`backend:8000`, migrations applied on start) and this frontend as a static nginx image.
-The frontend is published on `127.0.0.1:8080` only; `nginx/nginx.conf` serves the SPA
-and proxies `/api/` to `backend:8000` over the Compose network, so the browser sees a
-single origin and the auth cookies stay first-party.
+The frontend is published on `127.0.0.1:${FRONTEND_PORT}` only (8082 in
+`.env.example`); `nginx.conf` serves the SPA and proxies `/api/` to `backend:8000` over
+the Compose network, so the browser sees a single origin and the auth cookies stay
+first-party. Compose healthchecks probe the backend at `/api/health` and the frontend
+nginx at `/healthz`.
 
-A host-level nginx then terminates TLS and forwards to `127.0.0.1:8080`, which keeps
-ports 80/443 free for certbot:
+A host-level nginx terminates TLS and forwards to `127.0.0.1:${FRONTEND_PORT}`, keeping
+ports 80/443 free for certbot. Set the production values in `.env`
+(`POSTGRES_*`, `FRONTEND_PORT`, `JWT_SECRET`, `COOKIE_SECURE=1`) and start Compose:
 
 ```bash
-cp .env.example .env                     # POSTGRES_PASSWORD, JWT_SECRET, COOKIE_SECURE=1
+cp .env.example .env                     # then edit the production values
 docker compose up -d --build
-
-sudo cp deploy/nginx/portfolio.conf /etc/nginx/sites-available/portfolio.conf
-sudo ln -s /etc/nginx/sites-available/portfolio.conf /etc/nginx/sites-enabled/
-sudo nano /etc/nginx/sites-available/portfolio.conf   # server_name
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d portfolio.example.com         # adds :443 + HTTP->HTTPS redirect
 ```
 
-The complete runbook — verification, renewals, updates/rollback, backups, security
-checklist and troubleshooting — is [`deploy/README.md`](../deploy/README.md).
+The host nginx should overwrite `X-Forwarded-Proto` (and may pass `X-Real-IP`) when
+proxying to the loopback port; the frontend `nginx.conf` trusts `X-Real-IP` only from
+Docker's private address range.
 
 ---
 

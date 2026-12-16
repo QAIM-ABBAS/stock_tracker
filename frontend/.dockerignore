@@ -1,6 +1,64 @@
-node_modules
-dist
-.vite
+# Build context for the frontend image is ./frontend.
+#
+# Needed in the image (do NOT ignore):
+#   package.json, package-lock.json, .npmrc, index.html, vite.config.ts,
+#   tsconfig.json (the build runs `tsc --noEmit`), src/, public/, nginx.conf
+
+# --- Installed deps and build output -----------------------------------------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.cache/
+
+# --- Logs --------------------------------------------------------------------
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+**/*.log
+logs/
+
+# --- Secrets / local env -----------------------------------------------------
 .env
-.env.local
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+
+# --- Test / lint / tooling artifacts -----------------------------------------
+coverage/
+.nyc_output/
+**/*.tsbuildinfo
+eslint.config.mjs
+.eslintcache
+.prettiercache
+playwright-report/
+test-results/
+
+# --- Temp files --------------------------------------------------------------
+temp/
+tmp/
+
+# --- Docs --------------------------------------------------------------------
+**/*.md
+
+# --- Editor / OS noise -------------------------------------------------------
+.vscode/
+.idea/
+**/*.swp
+**/*.swo
+**/*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- VCS and Docker files ----------------------------------------------------
+.git/
+.gitignore
+.gitattributes
+.github/
+Dockerfile
+.dockerignore
+docker-compose*.yml

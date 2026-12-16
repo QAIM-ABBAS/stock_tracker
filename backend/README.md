@@ -22,17 +22,18 @@ python -m alembic -c backend/alembic.ini upgrade head
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set `DATABASE_URL` (psycopg v3 URL). Everything else
-has a working default.
+Copy `.env.example` to `.env`. For local development set `DATABASE_URL` (psycopg v3 URL)
+and set `COOKIE_SECURE=0` when serving plain HTTP; the Compose-only keys (`POSTGRES_*`,
+`FRONTEND_PORT`) are ignored by uvicorn. Everything else has a working default.
 `COOKIE_SECURE=1` marks the auth cookies `Secure`; set it whenever the API is reached
-over HTTPS.
+over HTTPS (the production Compose setup does this by default).
 
 ## Container
 
-`backend/Dockerfile` builds a `python:3.12-slim` image whose entrypoint
+`backend/Dockerfile` builds a `python:3.13-slim` image whose entrypoint
 (`backend/entrypoint.sh`) runs `alembic upgrade head`, then uvicorn with
-`--proxy-headers`. The image exposes `8000`, checks `/api/health`, and is wired up with
-PostgreSQL and the frontend in the root `docker-compose.yml` — see `deploy/README.md`.
+`--proxy-headers`. The image exposes `8000`. The root `docker-compose.yml` wires it up
+with PostgreSQL and the frontend, and runs a healthcheck against `/api/health`.
 
 ## Endpoints
 

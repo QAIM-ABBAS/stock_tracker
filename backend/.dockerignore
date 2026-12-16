@@ -1,10 +1,86 @@
-# Build context for the backend image is ./backend.
+﻿# Build context hygiene. Secrets and runtime data must never be baked in.
+# The build context for the backend image is ./backend.
+#
+# Needed in the image (do NOT ignore):
+#   requirements.txt, alembic.ini, alembic/, app/, entrypoint.sh, __init__.py
+# __init__.py is required: uvicorn is started as `backend.app.main:app`.
+
+# --- Python bytecode / caches ------------------------------------------------
 **/__pycache__
 **/*.py[cod]
+**/*$py.class
 .pytest_cache
 .ruff_cache
-tests
-venv
+.mypy_cache
+.pyre
+.tox
+.nox
+.hypothesis
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.cover
+.cache/
+
+# --- Virtual environments ----------------------------------------------------
 .venv
+venv
+env
+ENV
+.python-version
+
+# --- Test suite and dev-only dependencies ------------------------------------
+tests/
+requirements-dev.txt
+pytest.ini
+conftest.py
+
+# --- Secrets / certificates --------------------------------------------------
 .env
 .env.*
+!.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.crt
+**/*.csr
+secrets/
+
+# --- Runtime data and dumps (must never be baked into the image) -------------
+temp/
+tmp/
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.dump
+**/*.sql.gz
+**/*.bak
+**/*.orig
+**/*.log
+logs/
+
+# --- Docs --------------------------------------------------------------------
+**/*.md
+
+# --- Editor / OS noise -------------------------------------------------------
+.vscode/
+.idea/
+**/*.swp
+**/*.swo
+**/*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- VCS and Docker files ----------------------------------------------------
+.git/
+.gitignore
+.gitattributes
+.github/
+Dockerfile
+.dockerignore
+docker-compose*.yml
