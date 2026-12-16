@@ -1,4 +1,4 @@
-import { formatToman, formatPercent } from "@/lib/format";
+import { formatSignedToman, formatPercent } from "@/lib/format";
 import { translations, Language } from "@/i18n/translations";
 import type { PortfolioSummaryMetricsDTO } from "@/types/api";
 import { DashboardCard, DashboardTheme } from "./DashboardCard";
@@ -17,6 +17,8 @@ export function UnrealizedPlCard({ lang, theme, summary }: UnrealizedPlCardProps
   const t = translations[lang];
   const unrealizedNum = Number(summary.totalUnrealizedPlToman);
   const isGain = unrealizedNum >= 0;
+  const realizedNum = Number(summary.totalRealizedPlToman);
+  const realizedIsGain = realizedNum >= 0;
 
   return (
     <DashboardCard theme={theme} className="p-5">
@@ -38,14 +40,18 @@ export function UnrealizedPlCard({ lang, theme, summary }: UnrealizedPlCardProps
             isGain ? "text-emerald-400" : "text-rose-400"
           }`}
         >
-          {formatToman(summary.totalUnrealizedPlToman, lang)}
+          {formatSignedToman(summary.totalUnrealizedPlToman, lang)}
         </span>
         <span className="text-xs opacity-70">{t.toman}</span>
       </div>
       <div className="mt-2 text-[11px] flex items-center justify-between opacity-80">
         <span>{t.realizedPl}:</span>
-        <span className="font-mono font-bold text-emerald-400 tabular-nums">
-          +{formatToman(summary.totalRealizedPlToman, lang)} {t.toman}
+        <span
+          className={`font-mono font-bold tabular-nums ${
+            realizedIsGain ? "text-emerald-400" : "text-rose-400"
+          }`}
+        >
+          {formatSignedToman(summary.totalRealizedPlToman, lang)} {t.toman}
         </span>
       </div>
     </DashboardCard>

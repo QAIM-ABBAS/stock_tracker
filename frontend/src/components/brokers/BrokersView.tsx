@@ -18,7 +18,7 @@ interface BrokersViewProps {
   onSetDefault: (id: string) => Promise<boolean>;
 }
 
-/** Broker management: read-only bourse defaults plus the user's custom brokers. */
+/** Broker management: the user's brokers with fees, default selection and CRUD. */
 export function BrokersView({
   brokers,
   lang,
@@ -57,43 +57,6 @@ export function BrokersView({
 
   return (
     <div className="max-w-xl space-y-6">
-      {/* Iranian Defaults (Read-Only Reference) */}
-      <DashboardCard theme={theme} className="p-6 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">
-          <h2 className="text-sm font-bold text-amber-400">
-            {t.settingsFeesSection}
-          </h2>
-          <span className="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-bold">
-            {lang === "fa" ? "فقط خواندنی" : "Read-Only"}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div>
-            <label className="block mb-1 opacity-60">{t.buyFeeLabel}</label>
-            <div className="font-mono font-bold text-amber-400 tabular-nums">
-              0.3712%
-            </div>
-          </div>
-          <div>
-            <label className="block mb-1 opacity-60">{t.sellFeeLabel}</label>
-            <div className="font-mono font-bold text-amber-400 tabular-nums">
-              0.38%
-            </div>
-          </div>
-          <div>
-            <label className="block mb-1 opacity-60">{t.sellTaxLabel}</label>
-            <div className="font-mono font-bold text-amber-400 tabular-nums">
-              0.50%
-            </div>
-          </div>
-        </div>
-        <p className="text-[10px] opacity-50">
-          {lang === "fa"
-            ? "نرخ‌های پیش‌فرض بورس ایران قابل ویرایش نیستند. برای نرخ‌های سفارشی، یک کارگزاری جدید بسازید."
-            : "Iranian Bourse default rates are read-only. Create a new broker for custom rates."}
-        </p>
-      </DashboardCard>
-
       {/* Broker List Management */}
       <DashboardCard theme={theme} className="p-6 space-y-5">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">

@@ -51,6 +51,27 @@ export function formatToman(
 }
 
 /**
+ * Formats a Toman value with an explicit "+" for positive amounts and "-" for
+ * negative ones (zero stays unsigned).
+ */
+export function formatSignedToman(
+  value: Decimal.Value | null | undefined,
+  lang: "fa" | "en" = "fa",
+  fractionDigits = 0
+): string {
+  if (value === null || value === undefined || value === "") {
+    return formatToman(value, lang, fractionDigits);
+  }
+  try {
+    const dec = new Decimal(value);
+    const sign = dec.gt(0) ? "+" : "";
+    return `${sign}${formatToman(value, lang, fractionDigits)}`;
+  } catch {
+    return formatToman(value, lang, fractionDigits);
+  }
+}
+
+/**
  * Formats share count as integer with thousands separators.
  */
 export function formatNumber(
