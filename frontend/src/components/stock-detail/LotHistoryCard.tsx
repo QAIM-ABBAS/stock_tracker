@@ -12,17 +12,22 @@ interface LotHistoryCardProps {
   theme: DashboardTheme;
 }
 
-/** Weighted-average cost audit trail: every lot that built this position. */
+/**
+ * Weighted-average cost audit trail: every lot that built this position.
+ * Table on `md` and wider, stacked cards on phones.
+ */
 export function LotHistoryCard({ position, lang, theme }: LotHistoryCardProps) {
   const t = translations[lang];
   const isDark = theme === "dark";
 
   return (
     <DashboardCard theme={theme} className="overflow-hidden">
-      <div className="p-4 border-b border-slate-800/60 font-bold text-sm">
+      <div className="border-b border-slate-800/60 p-3.5 text-sm font-bold sm:p-4">
         {t.lotHistoryTitle}
       </div>
-      <div className="overflow-x-auto">
+
+      {/* Desktop / tablet: table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-xs">
           <thead>
             <tr
@@ -85,6 +90,75 @@ export function LotHistoryCard({ position, lang, theme }: LotHistoryCardProps) {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile: stacked lot cards */}
+      <div
+        className={`divide-y md:hidden ${
+          isDark ? "divide-slate-800/60" : "divide-slate-200"
+        }`}
+      >
+        {position.lotHistory.map((lot, idx) => (
+          <div key={idx} className="space-y-2 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate font-mono text-[11px] opacity-70">
+                {lang === "fa" ? lot.jalaliDateFa : lot.jalaliDateEn}
+              </span>
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                  lot.type === "buy"
+                    ? "bg-emerald-500/15 text-emerald-400"
+                    : "bg-rose-500/15 text-rose-400"
+                }`}
+              >
+                {lot.type === "buy" ? t.txTypeBuy : t.txTypeSell}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-60">{t.shares}</span>
+                <span className="font-mono font-bold tabular-nums">
+                  {formatNumber(lot.shares, lang)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-60">{t.unitPriceLabel}</span>
+                <span className="truncate font-mono tabular-nums">
+                  {formatToman(lot.priceToman, lang)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-60">{t.sharesHeld}</span>
+                <span className="font-mono font-bold tabular-nums">
+                  {formatNumber(lot.sharesAfter, lang)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-60">{t.avgBuyCost}</span>
+                <span className="truncate font-mono tabular-nums">
+                  {formatToman(lot.avgCostAfter, lang, 2)}
+                </span>
+              </div>
+              {lot.type === "sell" && (
+                <div className="col-span-2 flex items-center justify-between gap-2 text-emerald-400">
+                  <span className="opacity-80">{t.realizedPl}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatToman(lot.realizedPl, lang, 2)} {t.toman}
+                  </span>
+                </div>
+              )}
+              {Number(lot.leftoverCashToman) > 0 && (
+                <div className="col-span-2 flex items-center justify-between gap-2 text-amber-400">
+                  <span className="opacity-80">{t.leftoverCashLabel}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatToman(lot.leftoverCashToman, lang)} {t.toman}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
     </DashboardCard>
   );

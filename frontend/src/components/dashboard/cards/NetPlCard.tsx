@@ -30,7 +30,7 @@ export function NetPlCard({
   const isGain = totalPlNum >= 0;
 
   return (
-    <DashboardCard theme={theme} className="p-5">
+    <DashboardCard theme={theme} className="p-4 sm:p-5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium opacity-70">{t.totalPl}</span>
         <span
@@ -45,7 +45,7 @@ export function NetPlCard({
       </div>
       <div className="mt-2 flex items-baseline gap-1.5">
         <span
-          className={`text-2xl font-extrabold font-mono tabular-nums ${
+          className={`text-xl font-extrabold font-mono tabular-nums sm:text-2xl ${
             isGain ? "text-emerald-400" : "text-rose-400"
           }`}
         >
@@ -53,7 +53,7 @@ export function NetPlCard({
         </span>
         <span className="text-xs opacity-70">{t.toman}</span>
       </div>
-      <div className="mt-2 text-[11px] flex items-center justify-between gap-2">
+      <div className="mt-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
         {bestPerformer && (
           <span className="text-emerald-400 flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />

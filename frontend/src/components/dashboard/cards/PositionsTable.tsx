@@ -34,7 +34,10 @@ interface PositionsTableProps {
 
 const PAGE_SIZE = 5;
 
-/** Sortable holdings table, one row per open position. */
+/**
+ * Sortable holdings list, one row per open position. On phones the table is
+ * swapped for stacked cards so nothing needs horizontal scrolling.
+ */
 export function PositionsTable({
   lang,
   theme,
@@ -78,15 +81,15 @@ export function PositionsTable({
 
   return (
     <DashboardCard theme={theme} className="overflow-hidden">
-      <div className="p-4 border-b border-slate-800/60 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold flex items-center gap-2">
+      <div className="flex flex-col gap-2 border-b border-slate-800/60 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
+        <h2 className="flex items-center gap-2 text-sm font-bold sm:text-base">
           <span>{t.positionsTitle}</span>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-mono">
+          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-xs text-emerald-400">
             {formatNumber(totalCount, lang)}
           </span>
         </h2>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="opacity-65">
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 text-xs sm:gap-2 sm:pb-0">
+          <span className="shrink-0 whitespace-nowrap opacity-65">
             {lang === "fa" ? "مرتب‌سازی:" : "Sort by:"}
           </span>
           {sortColumns.map((col) => (
@@ -94,9 +97,9 @@ export function PositionsTable({
               key={col.key}
               type="button"
               onClick={() => onSortChange(col.key)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border transition ${
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 transition sm:py-1 ${
                 sortField === col.key
-                  ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400 font-bold"
+                  ? "border-emerald-500/50 bg-emerald-500/10 font-bold text-emerald-400"
                   : "border-transparent opacity-70 hover:opacity-100"
               }`}
             >
@@ -107,7 +110,8 @@ export function PositionsTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Desktop / tablet: full table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-xs">
           <thead>
             <tr
@@ -148,7 +152,7 @@ export function PositionsTable({
                   }`}
                 >
                   <td className="py-3.5 px-4">
-                    <div className="font-extrabold text-sm text-emerald-400 group-hover:underline">
+                    <div className="text-sm font-extrabold text-emerald-400 group-hover:underline">
                       {pos.ticker}
                     </div>
                     <div className="text-[11px] opacity-65">
@@ -193,7 +197,7 @@ export function PositionsTable({
                           : t.badgeSession}
                       </span>
                     </div>
-                    <div className="text-[10px] opacity-60 mt-0.5 font-mono">
+                    <div className="mt-0.5 text-[10px] opacity-60 font-mono">
                       {formatJalaliDate(pos.priceUpdatedAt, lang, true)}
                     </div>
                   </td>
@@ -239,13 +243,111 @@ export function PositionsTable({
         </table>
       </div>
 
+      {/* Mobile: stacked position cards */}
+      <div
+        className={`divide-y md:hidden ${
+          isDark ? "divide-slate-800/60" : "divide-slate-200"
+        }`}
+      >
+        {sortedPositions.map((pos) => {
+          const m = pos.withFees;
+          const uPl = Number(m.unrealizedPlToman);
+          const rPl = Number(m.realizedPlToman);
+          return (
+            <div
+              key={pos.symbolId}
+              role="button"
+              tabIndex={0}
+              onClick={() => onOpenStockDetail(pos.symbolId)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onOpenStockDetail(pos.symbolId);
+                }
+              }}
+              className={`cursor-pointer p-3.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${
+                isDark ? "active:bg-slate-800/40" : "active:bg-slate-50"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-extrabold text-emerald-400">
+                    {pos.ticker}
+                  </div>
+                  <div className="truncate text-[11px] opacity-65">
+                    {lang === "fa" ? pos.nameFa : pos.nameEn}
+                  </div>
+                </div>
+                <div className="shrink-0 text-end">
+                  <div className="font-mono text-sm font-bold tabular-nums">
+                    {formatToman(m.currentValueToman, lang)}
+                    <span className="ms-1 text-[10px] font-normal opacity-70">
+                      {t.toman}
+                    </span>
+                  </div>
+                  <div
+                    className={`font-mono text-[11px] font-bold tabular-nums ${
+                      uPl >= 0 ? "text-emerald-400" : "text-rose-400"
+                    }`}
+                  >
+                    {formatPercent(m.unrealizedPlPct, lang)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="opacity-60">{t.sharesHeld}</span>
+                  <span className="font-mono font-bold tabular-nums">
+                    {formatNumber(pos.sharesHeld, lang)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="opacity-60">{t.avgBuyCost}</span>
+                  <span className="truncate font-mono tabular-nums">
+                    {formatToman(m.avgCostToman, lang)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="opacity-60">{t.currentPrice}</span>
+                  <span className="truncate font-mono tabular-nums">
+                    {formatToman(pos.currentPriceToman, lang)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="opacity-60">{t.realizedPl}</span>
+                  <span
+                    className={`truncate font-mono tabular-nums ${
+                      rPl > 0
+                        ? "text-emerald-400"
+                        : rPl < 0
+                        ? "text-rose-400"
+                        : "opacity-70"
+                    }`}
+                  >
+                    {formatToman(m.realizedPlToman, lang)}
+                  </span>
+                </div>
+              </div>
+
+              {Number(pos.totalLeftoverCashToman) > 0 && (
+                <div className="mt-1.5 text-[10px] text-amber-400">
+                  {t.leftoverCashLabel}:{" "}
+                  {formatToman(pos.totalLeftoverCashToman, lang)} {t.toman}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
       {(hasMore || sortedPositions.length > PAGE_SIZE) && (
-        <div className="p-3 border-t border-slate-800/60 flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/60 p-3">
           {hasMore && (
             <button
               type="button"
               onClick={onLoadMore}
-              className="text-xs px-3 py-1.5 rounded-lg border border-slate-600/60 hover:bg-slate-800/50 text-slate-300 transition"
+              className="rounded-lg border border-slate-600/60 px-3 py-1.5 text-xs text-slate-300 transition hover:bg-slate-800/50"
             >
               {t.showMore} (+{PAGE_SIZE})
             </button>
@@ -254,7 +356,7 @@ export function PositionsTable({
             <button
               type="button"
               onClick={onCollapse}
-              className="text-xs px-3 py-1.5 rounded-lg border border-slate-600/60 hover:bg-slate-800/50 text-slate-300 transition"
+              className="rounded-lg border border-slate-600/60 px-3 py-1.5 text-xs text-slate-300 transition hover:bg-slate-800/50"
             >
               {t.collapseAll}
             </button>

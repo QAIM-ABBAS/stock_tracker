@@ -21,8 +21,8 @@ export function PositionSummaryCard({
   const metrics = position.withFees;
 
   return (
-    <DashboardCard theme={theme} className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-800/60">
+    <DashboardCard theme={theme} className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-4">
         <div>
           <h2 className="text-base font-extrabold text-emerald-400">
             {position.ticker} ({lang === "fa" ? position.nameFa : position.nameEn})
@@ -53,25 +53,25 @@ export function PositionSummaryCard({
         <div className="font-bold text-amber-400 border-b border-slate-700/40 pb-2">
           {t.positionMetrics}
         </div>
-        <div className="flex justify-between">
+        <div className="flex items-baseline justify-between gap-3">
           <span className="opacity-75">{t.avgBuyCost}:</span>
           <span className="font-mono font-bold tabular-nums">
             {formatToman(metrics.avgCostToman, lang, 2)} {t.toman}
           </span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex items-baseline justify-between gap-3">
           <span className="opacity-75">{t.totalCost}:</span>
           <span className="font-mono font-bold tabular-nums">
             {formatToman(metrics.totalCostToman, lang)} {t.toman}
           </span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex items-baseline justify-between gap-3">
           <span className="opacity-75">{t.currentValue}:</span>
           <span className="font-mono font-bold tabular-nums">
             {formatToman(metrics.currentValueToman, lang)} {t.toman}
           </span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex items-baseline justify-between gap-3">
           <span className="opacity-75">{t.unrealizedPl}:</span>
           <span
             className={`font-mono font-bold tabular-nums ${
@@ -84,7 +84,7 @@ export function PositionSummaryCard({
             {formatPercent(metrics.unrealizedPlPct, lang)})
           </span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex items-baseline justify-between gap-3">
           <span className="opacity-75">{t.realizedPl}:</span>
           <span className="font-mono font-bold tabular-nums text-emerald-400">
             {formatToman(metrics.realizedPlToman, lang)} {t.toman}

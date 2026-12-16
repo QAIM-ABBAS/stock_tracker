@@ -152,7 +152,7 @@ export function StockGrowthChart({
   );
 
   return (
-    <DashboardCard theme={theme} className="p-5">
+    <DashboardCard theme={theme} className="p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold">
@@ -165,7 +165,7 @@ export function StockGrowthChart({
 
         {/* Range filter: 1M / 3M / 6M / 1Y */}
         <div
-          className={`inline-flex items-center gap-1 rounded-xl border p-1 ${
+          className={`inline-flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl border p-1 sm:w-auto ${
             isDark ? "border-slate-800 bg-slate-900/60" : "border-slate-200 bg-slate-100"
           }`}
         >
@@ -175,7 +175,7 @@ export function StockGrowthChart({
               type="button"
               onClick={() => setRange(option.key)}
               aria-pressed={range === option.key}
-              className={`px-3 py-1 rounded-lg text-[11px] font-bold transition ${
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1 text-[11px] font-bold transition sm:flex-none ${
                 range === option.key
                   ? "bg-emerald-600 text-white shadow"
                   : isDark
@@ -236,12 +236,12 @@ export function StockGrowthChart({
 
       {/* Chart body */}
       {loading ? (
-        <div className="h-72 mt-4 flex flex-col items-center justify-center gap-2 text-xs opacity-70">
+        <div className="h-60 sm:h-72 mt-4 flex flex-col items-center justify-center gap-2 text-xs opacity-70">
           <Loader2 className="w-5 h-5 animate-spin" />
           {t.chartLoading}
         </div>
       ) : error ? (
-        <div className="h-72 mt-4 flex flex-col items-center justify-center gap-2 text-xs text-rose-400">
+        <div className="h-60 sm:h-72 mt-4 flex flex-col items-center justify-center gap-2 text-xs text-rose-400">
           <AlertCircle className="w-5 h-5" />
           <span>{error}</span>
           <button
@@ -253,11 +253,11 @@ export function StockGrowthChart({
           </button>
         </div>
       ) : points.length === 0 ? (
-        <div className="h-72 mt-4 flex items-center justify-center text-xs opacity-60">
+        <div className="h-60 sm:h-72 mt-4 flex items-center justify-center text-xs opacity-60">
           {t.chartNoHistory}
         </div>
       ) : (
-        <div className="h-72 w-full mt-4" dir="ltr">
+        <div className="h-60 sm:h-72 w-full mt-4" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={points} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
               <defs>

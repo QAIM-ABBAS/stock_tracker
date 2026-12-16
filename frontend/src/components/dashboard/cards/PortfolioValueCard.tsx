@@ -23,12 +23,12 @@ export function PortfolioValueCard({
   const t = translations[lang];
 
   return (
-    <DashboardCard theme={theme} className="p-5">
+    <DashboardCard theme={theme} className="p-4 sm:p-5">
       <div className="text-xs font-medium opacity-70">
         {t.currentPortfolioValue}
       </div>
       <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-2xl font-extrabold font-mono tabular-nums text-sky-400">
+        <span className="text-xl font-extrabold font-mono tabular-nums text-sky-400 sm:text-2xl">
           {formatToman(summary.currentValueToman, lang)}
         </span>
         <span className="text-xs opacity-70">{t.toman}</span>

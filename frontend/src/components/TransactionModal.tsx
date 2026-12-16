@@ -380,10 +380,10 @@ export function TransactionModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm">
-      <div className="flex min-h-full items-center justify-center p-4">
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-4">
         <div
           dir={lang === "fa" ? "rtl" : "ltr"}
-          className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
+          className={`w-full max-w-lg rounded-2xl border p-4 shadow-2xl sm:p-6 ${
             isDark
               ? "bg-slate-900 border-slate-800 text-slate-100"
               : "bg-white border-slate-200 text-slate-900"
@@ -437,24 +437,24 @@ export function TransactionModal({
               <div
                 onClick={() => setShowSymbolDropdown(true)}
                 onFocus={() => setShowSymbolDropdown(true)}
-                className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
+                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 cursor-pointer ${
                   isDark
                     ? "bg-slate-950 border-slate-700"
                     : "bg-slate-50 border-slate-300"
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-emerald-400">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 font-bold text-emerald-400">
                     {selectedSymbol?.ticker}
                   </span>
-                  <span className="text-xs opacity-75">
+                  <span className="truncate text-xs opacity-75">
                     —{" "}
                     {lang === "fa"
                       ? selectedSymbol?.nameFa
                       : selectedSymbol?.nameEn}
                   </span>
                 </div>
-                <span className="text-xs font-mono opacity-75">
+                <span className="shrink-0 text-xs font-mono opacity-75">
                   {formatToman(selectedSymbol?.lastTradePriceToman, lang)}{" "}
                   {t.toman}
                 </span>
@@ -783,7 +783,7 @@ export function TransactionModal({
                       : "Decimal Buy Calculation Preview:"}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3">
                   <div>
                     <div className="opacity-70">{t.computedSharesPreview}</div>
                     <div className="font-mono font-bold text-sm text-emerald-400 tabular-nums mt-0.5">

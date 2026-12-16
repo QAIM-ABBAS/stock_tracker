@@ -19,7 +19,7 @@ export function StockDetailView({
   theme,
 }: StockDetailViewProps) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PositionSummaryCard position={position} lang={lang} theme={theme} />
 
       {/* Price History Chart with Buy/Sell Markers */}

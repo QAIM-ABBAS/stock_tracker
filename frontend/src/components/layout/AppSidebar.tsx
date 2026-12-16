@@ -56,7 +56,7 @@ export function AppSidebar({
 
   return (
     <aside
-      className={`fixed top-16 bottom-0 left-0 z-20 w-64 border-r flex flex-col ${
+      className={`fixed left-0 top-16 bottom-0 z-20 hidden w-64 flex-col border-r lg:flex ${
         isDark
           ? "bg-[#0B0F17] border-slate-800 text-slate-300"
           : "bg-white border-slate-200 text-slate-700"

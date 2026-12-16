@@ -13,6 +13,7 @@ import { BrokersView } from "./brokers/BrokersView";
 import { SettingsView } from "./settings/SettingsView";
 import { AppHeader } from "./layout/AppHeader";
 import { AppSidebar } from "./layout/AppSidebar";
+import { MobileNav } from "./layout/MobileNav";
 import { AuthScreen } from "./auth/AuthScreen";
 import { LoadingScreen } from "./loading/LoadingScreen";
 import { TransactionModal, EditableTransaction } from "./TransactionModal";
@@ -142,7 +143,7 @@ export function PortfolioApp() {
     >
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="fixed bottom-5 left-5 z-50 flex items-center gap-2 rounded-xl bg-emerald-600 text-white px-4 py-3 text-xs font-bold shadow-2xl">
+        <div className="fixed inset-x-3 bottom-20 z-50 flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-2xl lg:inset-x-auto lg:bottom-5 lg:left-5">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{toastMsg}</span>
         </div>
@@ -173,7 +174,7 @@ export function PortfolioApp() {
       />
 
       {/* Main Content Container — the URL decides which view renders */}
-      <main className="max-w-[1600px] pl-72 pr-4 sm:pr-6 py-6 space-y-6">
+      <main className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-24 pt-4 sm:space-y-6 sm:px-4 sm:pt-5 lg:pl-72 lg:pr-6 lg:pb-6 lg:pt-6">
         <Routes>
           <Route
             path="/"
@@ -272,6 +273,13 @@ export function PortfolioApp() {
           <Route path="*" element={<Navigate to={routes.dashboard} replace />} />
         </Routes>
       </main>
+
+      <MobileNav
+        lang={lang}
+        theme={theme}
+        username={portfolio.user.username}
+        onLogout={logout}
+      />
 
       {/* Buy / Sell Transaction Modal */}
       <TransactionModal

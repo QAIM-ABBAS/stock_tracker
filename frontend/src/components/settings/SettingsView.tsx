@@ -61,9 +61,9 @@ export function SettingsView({
   };
 
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="max-w-xl space-y-4 sm:space-y-6">
       <form onSubmit={handleScheduleSubmit}>
-        <DashboardCard theme={theme} className="p-6 space-y-6">
+        <DashboardCard theme={theme} className="p-4 space-y-6 sm:p-6">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">
             <h2 className="text-sm font-bold text-sky-400">
               {t.marketScheduleSection}
@@ -116,7 +116,7 @@ export function SettingsView({
 
       {/* Change Password Card */}
       <form onSubmit={handlePasswordSubmit}>
-        <DashboardCard theme={theme} className="p-6 space-y-4">
+        <DashboardCard theme={theme} className="p-4 space-y-4 sm:p-6">
           <div className="flex items-center gap-2 text-sm font-bold text-amber-400 pb-3 border-b border-slate-800/60">
             <Lock className="w-4 h-4" />
             <span>{t.changePasswordTitle}</span>

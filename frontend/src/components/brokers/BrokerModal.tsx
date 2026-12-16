@@ -41,14 +41,14 @@ export function BrokerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-3 backdrop-blur-sm overflow-y-auto sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         dir={lang === "fa" ? "rtl" : "ltr"}
-        className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl ${
+        className={`w-full max-w-md rounded-2xl border p-4 shadow-2xl sm:p-6 ${
           isDark
             ? "bg-slate-900 border-slate-800 text-slate-100"
             : "bg-white border-slate-200 text-slate-900"

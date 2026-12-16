@@ -45,12 +45,12 @@ export function AuthScreen({
   return (
     <div
       dir={lang === "fa" ? "rtl" : "ltr"}
-      className={`min-h-screen flex items-center justify-center p-4 ${
+      className={`min-h-screen flex items-center justify-center p-3 sm:p-4 ${
         isDark ? "bg-[#0B0F17] text-slate-100" : "bg-slate-50 text-slate-900"
       }`}
     >
       <div
-        className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl space-y-5 ${
+        className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl space-y-5 sm:p-6 ${
           isDark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"
         }`}
       >
@@ -127,7 +127,7 @@ export function AuthScreen({
                   required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label className="block mb-1 opacity-80">{t.username}</label>
                   <input

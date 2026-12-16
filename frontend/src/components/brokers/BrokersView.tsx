@@ -56,9 +56,9 @@ export function BrokersView({
   };
 
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="max-w-xl space-y-4 sm:space-y-6">
       {/* Broker List Management */}
-      <DashboardCard theme={theme} className="p-6 space-y-5">
+      <DashboardCard theme={theme} className="p-4 space-y-5 sm:p-6">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">
           <h2 className="text-sm font-bold text-purple-400">
             {t.brokerListTitle}
@@ -72,94 +72,72 @@ export function BrokersView({
           </button>
         </div>
         <div className="space-y-2">
-          {brokers.map((b) => (
-            <div
-              key={b.id}
-              className="flex items-center justify-between px-3 py-2 rounded-lg border bg-slate-50/30"
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className={`font-bold ${
-                    b.isDefault ? "text-emerald-400" : "text-purple-400"
-                  }`}
-                >
-                  {b.name}
-                </span>
-                {b.isDefault && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">
-                    {lang === "fa" ? "پیش‌فرض" : "Default"}
+          {brokers.map((b) => {
+            const pct = (value: string) =>
+              formatPercent(new Decimal(value).mul(100), lang, 4, false);
+            return (
+              <div
+                key={b.id}
+                className="flex flex-col gap-2 rounded-lg border px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`truncate font-bold ${
+                      b.isDefault ? "text-emerald-400" : "text-purple-400"
+                    }`}
+                  >
+                    {b.name}
                   </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="opacity-70">
-                  {lang === "fa"
-                    ? `خرید: ${formatPercent(
-                        new Decimal(b.buyFeePct).mul(100),
-                        lang,
-                        4,
-                        false
-                      )} | فروش: ${formatPercent(
-                        new Decimal(b.sellFeePct).mul(100),
-                        lang,
-                        4,
-                        false
-                      )} | مالیت: ${formatPercent(
-                        new Decimal(b.sellTaxPct).mul(100),
-                        lang,
-                        4,
-                        false
-                      )}`
-                    : `Buy: ${formatPercent(
-                        new Decimal(b.buyFeePct).mul(100),
-                        lang,
-                        4,
-                        false
-                      )} | Sell: ${formatPercent(
-                        new Decimal(b.sellFeePct).mul(100),
-                        lang,
-                        4,
-                        false
-                      )} | Tax: ${formatPercent(
-                        new Decimal(b.sellTaxPct).mul(100),
-                        lang,
-                        4,
-                        false
-                      )}`}
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                {!b.isDefault && (
+                  {b.isDefault && (
+                    <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                      {lang === "fa" ? "پیش‌فرض" : "Default"}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] opacity-70">
+                  <span>
+                    {lang === "fa" ? "خرید" : "Buy"}: {pct(b.buyFeePct)}
+                  </span>
+                  <span>
+                    {lang === "fa" ? "فروش" : "Sell"}: {pct(b.sellFeePct)}
+                  </span>
+                  <span>
+                    {lang === "fa" ? "مالیات" : "Tax"}: {pct(b.sellTaxPct)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {!b.isDefault && (
+                    <button
+                      type="button"
+                      onClick={() => onSetDefault(b.id)}
+                      className="rounded border border-emerald-500/30 px-2 py-1 text-[10px] font-bold text-emerald-400 transition hover:bg-emerald-500/10"
+                      title={t.setDefaultBrokerBtn}
+                    >
+                      {t.setDefaultBrokerBtn}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => onSetDefault(b.id)}
-                    className="px-2 py-1 rounded text-[10px] font-bold border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 transition"
-                    title={t.setDefaultBrokerBtn}
+                    onClick={() => openEdit(b)}
+                    className="rounded border border-purple-500/30 px-2 py-1 text-[10px] font-bold text-purple-400 transition hover:bg-purple-500/10"
+                    title={t.updateBrokerBtn}
                   >
-                    {t.setDefaultBrokerBtn}
+                    {t.updateBrokerBtn}
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => openEdit(b)}
-                  className="px-2 py-1 rounded text-[10px] font-bold border border-purple-500/30 text-purple-400 hover:bg-purple-500/10 transition"
-                  title={t.updateBrokerBtn}
-                >
-                  {t.updateBrokerBtn}
-                </button>
-                {!b.isDefault && (
-                  <button
-                    type="button"
-                    onClick={() => onDelete(b.id)}
-                    className="px-2 py-1 rounded text-[10px] font-bold border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 transition"
-                    title={t.deleteBrokerBtn}
-                  >
-                    {t.deleteBrokerBtn}
-                  </button>
-                )}
+                  {!b.isDefault && (
+                    <button
+                      type="button"
+                      onClick={() => onDelete(b.id)}
+                      className="rounded border border-rose-500/30 px-2 py-1 text-[10px] font-bold text-rose-400 transition hover:bg-rose-500/10"
+                      title={t.deleteBrokerBtn}
+                    >
+                      {t.deleteBrokerBtn}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           {brokers.length === 0 && (
             <div className="text-xs opacity-60 text-center py-4">
               {lang === "fa"

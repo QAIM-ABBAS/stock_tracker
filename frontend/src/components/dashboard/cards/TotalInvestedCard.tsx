@@ -23,10 +23,10 @@ export function TotalInvestedCard({
   const t = translations[lang];
 
   return (
-    <DashboardCard theme={theme} className="p-5">
+    <DashboardCard theme={theme} className="p-4 sm:p-5">
       <div className="text-xs font-medium opacity-70">{t.totalInvested}</div>
       <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-2xl font-extrabold font-mono tabular-nums">
+        <span className="text-xl font-extrabold font-mono tabular-nums sm:text-2xl">
           {formatToman(summary.totalInvestedToman, lang)}
         </span>
         <span className="text-xs opacity-70">{t.toman}</span>

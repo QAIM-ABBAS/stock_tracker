@@ -48,7 +48,7 @@ export function Dashboard({
     portfolio.positions.length < (portfolio.positionsTotal ?? 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <KpiCards
         portfolio={portfolio}
         lang={lang}

@@ -21,15 +21,15 @@ export function DashboardCharts({
   const t = translations[lang];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
       {/* Chart 1: P/L Per Stock Bar Chart */}
-      <DashboardCard theme={theme} className="p-5">
+      <DashboardCard theme={theme} className="p-4 sm:p-5">
         <h3 className="text-sm font-bold mb-4">{t.chartPlBarTitle}</h3>
         <StockPlBarChart data={charts.plByStock} lang={lang} theme={theme} />
       </DashboardCard>
 
       {/* Chart 2: Portfolio Allocation Donut */}
-      <DashboardCard theme={theme} className="p-5">
+      <DashboardCard theme={theme} className="p-4 sm:p-5">
         <h3 className="text-sm font-bold mb-4">{t.chartAllocationTitle}</h3>
         <PortfolioAllocationDonut
           data={charts.allocation}

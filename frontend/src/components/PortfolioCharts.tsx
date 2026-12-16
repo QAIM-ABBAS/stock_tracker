@@ -46,7 +46,7 @@ export function StockPlBarChart({ data, lang, theme }: PlBarChartProps) {
   const textColor = isDark ? "#94A3B8" : "#475569";
 
   return (
-    <div className="h-72 w-full" dir="ltr">
+    <div className="h-64 w-full sm:h-72" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
@@ -136,7 +136,7 @@ export function PortfolioAllocationDonut({
       dir="ltr" // layout LTR: donut left, list right
     >
       {/* Donut — left */}
-      <div className="h-56 w-full sm:w-3/5 flex items-center justify-center min-w-0 shrink-0">
+      <div className="h-48 w-full sm:h-56 sm:w-3/5 flex items-center justify-center min-w-0 shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -186,7 +186,7 @@ export function PortfolioAllocationDonut({
 
       {/* List — right of donut */}
       <div
-        className="w-full sm:w-2/5 h-[250px] flex flex-col min-w-0 min-h-0"
+        className="w-full sm:w-2/5 h-40 sm:h-[250px] flex flex-col min-w-0 min-h-0"
         dir={"rtl"}
       >
         <div className="flex items-center justify-between mb-1 px-1 text-[10px] font-bold opacity-70 uppercase tracking-wider shrink-0">
