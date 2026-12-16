@@ -42,7 +42,7 @@ PostgreSQL and the frontend in the root `docker-compose.yml` — see `deploy/REA
 | GET | `/api/portfolio` | `?refresh=true` re-fetches TSETMC quotes |
 | POST | `/api/portfolio` | `cash_adjust`, `acceptance_scenario` |
 | POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
-| GET | `/api/symbols` | `?q=` search over ticker/name columns (min 2 chars, `LIMIT 20`, local with TSETMC fallback) |
+| GET | `/api/symbols` | `?q=` search over ticker/name columns (min 2 chars, `LIMIT 20`, database only) |
 | GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock chart; cached in `symbol_daily_prices` per trading day |
 | PUT | `/api/settings` | fees, tax, language, theme, market hours |
 | GET | `/api/health` | `{"ok": true}` |

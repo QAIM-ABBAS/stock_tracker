@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Decimal from "decimal.js";
-import { X, Search, Calculator, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { X, Search, Calculator, AlertCircle, CheckCircle2 } from "lucide-react";
 import { JalaliDatePicker } from "./JalaliDatePicker";
 import { calculateBuyFromAmount } from "@/lib/buy-amount";
 import {
@@ -120,9 +120,7 @@ export function TransactionModal({
   const [selectedSymbolHint, setSelectedSymbolHint] = useState<SymbolOption | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
-  const [searchNonce, setSearchNonce] = useState(0);
   const [symbolSort, setSymbolSort] = useState<"default" | "priceAsc">("default");
-  const forceSearchRef = useRef(false);
   const symbolSelectorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -164,15 +162,12 @@ export function TransactionModal({
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      const force = forceSearchRef.current;
-      forceSearchRef.current = false;
       setSearchLoading(true);
       setSearchError(null);
       try {
-        const res = await fetch(
-          `/api/symbols?q=${encodeURIComponent(q)}${force ? "&force=1" : ""}`,
-          { signal: controller.signal }
-        );
+        const res = await fetch(`/api/symbols?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) {
           throw new Error(`Symbol search failed (${res.status})`);
         }
@@ -209,7 +204,7 @@ export function TransactionModal({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [symbolQuery, searchNonce, lang]);
+  }, [symbolQuery, lang]);
 
   // Close the results list when the user clicks anywhere outside the picker.
   useEffect(() => {
@@ -509,40 +504,24 @@ export function TransactionModal({
                       </button>
                     )}
                     {trimmedSymbolQuery && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSymbolSort(
-                              symbolSort === "default" ? "priceAsc" : "default"
-                            )
-                          }
-                          className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
-                          title={t.sortByPrice}
-                        >
-                          {symbolSort === "priceAsc"
-                            ? lang === "fa"
-                              ? "کفتی→گران"
-                              : "Price ↓"
-                            : lang === "fa"
-                              ? "پیش‌فرض"
-                              : "Default"}
-                        </button>
-                        {trimmedSymbolQuery.length >= MIN_SEARCH_CHARS && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              forceSearchRef.current = true;
-                              setSearchNonce((n) => n + 1);
-                            }}
-                            className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
-                            title={t.forceSearch}
-                            aria-label={t.forceSearch}
-                          >
-                            <RefreshCw className="w-3 h-3" />
-                          </button>
-                        )}
-                      </>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSymbolSort(
+                            symbolSort === "default" ? "priceAsc" : "default"
+                          )
+                        }
+                        className="text-xs opacity-70 hover:text-emerald-400 transition px-1.5 rounded hover:bg-slate-800/30"
+                        title={t.sortByPrice}
+                      >
+                        {symbolSort === "priceAsc"
+                          ? lang === "fa"
+                            ? "کفتی→گران"
+                            : "Price ↓"
+                          : lang === "fa"
+                            ? "پیش‌فرض"
+                            : "Default"}
+                      </button>
                     )}
                   </div>
                   {displayedSymbols.length === 0 ? (
