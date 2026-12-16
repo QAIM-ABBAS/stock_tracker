@@ -89,7 +89,7 @@ export function TransactionsView({
     <DashboardCard theme={theme} className="overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-slate-800/60 p-3 sm:p-4 md:flex-row md:items-center md:justify-between">
         <h2 className="text-sm font-bold sm:text-base">{t.navTransactions}</h2>
-        <div className="grid grid-cols-2 gap-2 text-xs sm:flex sm:flex-wrap sm:items-center">
+        <div className="grid grid-cols-1 gap-2 text-xs sm:flex sm:flex-wrap sm:items-center">
           <select
             value={filterSymbolId}
             onChange={(e) => setFilterSymbolId(e.target.value)}

@@ -138,7 +138,7 @@ export function JalaliDatePicker({
 
       {open && (
         <div
-          className={`absolute z-50 mt-2 w-72 rounded-xl border p-3 shadow-2xl ${
+          className={`absolute z-50 mt-2 w-64 max-w-full rounded-xl border p-3 shadow-2xl sm:w-72 ${
             isDark
               ? "bg-slate-900 border-slate-700 text-slate-100"
               : "bg-white border-slate-200 text-slate-900"

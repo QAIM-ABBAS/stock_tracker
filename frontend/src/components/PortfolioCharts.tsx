@@ -186,7 +186,7 @@ export function PortfolioAllocationDonut({
 
       {/* List — right of donut */}
       <div
-        className="w-full sm:w-2/5 h-40 sm:h-[250px] flex flex-col min-w-0 min-h-0"
+        className="w-full sm:w-2/5 h-52 sm:h-[250px] flex flex-col min-w-0 min-h-0"
         dir={"rtl"}
       >
         <div className="flex items-center justify-between mb-1 px-1 text-[10px] font-bold opacity-70 uppercase tracking-wider shrink-0">

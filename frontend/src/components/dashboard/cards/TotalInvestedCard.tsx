@@ -31,11 +31,13 @@ export function TotalInvestedCard({
         </span>
         <span className="text-xs opacity-70">{t.toman}</span>
       </div>
-      <div className="mt-2 text-[11px] opacity-65 flex items-center justify-between gap-2">
+      <div className="mt-2 text-[11px] flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onOpenCashModal}
-          className="text-amber-400 font-mono hover:underline"
+          className={`font-mono hover:underline ${
+            theme === "dark" ? "text-amber-400" : "text-amber-600"
+          }`}
           title={t.cashWallet}
         >
           {t.cashBalance}: {formatToman(cashBalanceToman, lang)} {t.toman}
