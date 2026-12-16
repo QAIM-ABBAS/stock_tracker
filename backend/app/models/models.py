@@ -103,7 +103,7 @@ class Symbol(Base):
     close_price_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
     prev_close_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
     daily_change_pct: Mapped[Decimal] = mapped_column(
-        Numeric(10, 4), nullable=False, default=Decimal("0"), server_default=text("0")
+        Numeric(18, 4), nullable=False, default=Decimal("0"), server_default=text("0")
     )
     volume: Mapped[Decimal] = mapped_column(
         Numeric(20, 0), nullable=False, default=Decimal("0"), server_default=text("0")
