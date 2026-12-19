@@ -13,6 +13,7 @@ from ..deps import error, require_user
 from ..models import Symbol, User
 from ..services.history_service import DEFAULT_RANGE, RANGE_SPECS, build_symbol_history
 from ..utils.format import dec_str
+from ..utils.text import normalize_persian, normalized_sql
 
 router = APIRouter(prefix="/api/symbols", tags=["symbols"])
 
@@ -47,17 +48,29 @@ def _escape_like(value: str) -> str:
 
 
 def _search_local(db: Session, query: str) -> list[Symbol]:
-    """Parameterised, column-scoped, limited search over the local index."""
-    escaped = _escape_like(query)
+    """Parameterised, column-scoped, limited search over the local index.
+
+    Both sides are normalized from Arabic-script spellings to Persian so a
+    Persian-keyboard query (e.g. ``کپارس``) matches the TSETMC-stored row
+    (``كپارس``).
+    """
+    normalized_query = normalize_persian(query)
+    if not normalized_query:
+        return []
+    escaped = _escape_like(normalized_query)
     contains = f"%{escaped}%"
     starts_with = f"{escaped}%"
+
+    ticker_col = normalized_sql(Symbol.ticker)
+    name_fa_col = normalized_sql(Symbol.name_fa)
+    name_en_col = normalized_sql(Symbol.name_en)
 
     # Ticker matches are the most specific, then names; prefix matches rank
     # above matches found in the middle of a value.
     rank = case(
-        (Symbol.ticker.ilike(starts_with, escape=_LIKE_ESCAPE), 0),
-        (Symbol.name_fa.ilike(starts_with, escape=_LIKE_ESCAPE), 1),
-        (Symbol.name_en.ilike(starts_with, escape=_LIKE_ESCAPE), 2),
+        (ticker_col.ilike(starts_with, escape=_LIKE_ESCAPE), 0),
+        (name_fa_col.ilike(starts_with, escape=_LIKE_ESCAPE), 1),
+        (name_en_col.ilike(starts_with, escape=_LIKE_ESCAPE), 2),
         else_=3,
     )
 
@@ -65,9 +78,9 @@ def _search_local(db: Session, query: str) -> list[Symbol]:
         select(Symbol)
         .where(
             or_(
-                Symbol.ticker.ilike(contains, escape=_LIKE_ESCAPE),
-                Symbol.name_fa.ilike(contains, escape=_LIKE_ESCAPE),
-                Symbol.name_en.ilike(contains, escape=_LIKE_ESCAPE),
+                ticker_col.ilike(contains, escape=_LIKE_ESCAPE),
+                name_fa_col.ilike(contains, escape=_LIKE_ESCAPE),
+                name_en_col.ilike(contains, escape=_LIKE_ESCAPE),
             )
         )
         .order_by(rank, Symbol.ticker)

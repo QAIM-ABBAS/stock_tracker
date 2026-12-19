@@ -8,6 +8,7 @@ import {
   formatNumber,
   formatPercent,
   normalizeNumericInput,
+  normalizePersianText,
   toPersianDigits,
 } from "@/lib/format";
 import { gregorianToJalali } from "@/lib/jalali";
@@ -23,8 +24,8 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
   const needle = query.trim();
   if (!needle) return <>{text}</>;
 
-  const haystack = text.toLowerCase();
-  const lowerNeedle = needle.toLowerCase();
+  const haystack = normalizePersianText(text).toLowerCase();
+  const lowerNeedle = normalizePersianText(needle).toLowerCase();
   const parts: React.ReactNode[] = [];
   let cursor = 0;
   let index = haystack.indexOf(lowerNeedle);

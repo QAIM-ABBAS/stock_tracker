@@ -354,3 +354,53 @@ def test_symbols_endpoint_treats_like_wildcards_as_literal_text(client) -> None:
     res = client.get("/api/symbols", params={"q": "A%"})
     assert res.status_code == 200
     assert [s["ticker"] for s in res.json()["symbols"]] == ["A%B"]
+
+
+def test_symbols_endpoint_matches_persian_keyboard_against_arabic_tickers(client) -> None:
+    # TSETMC stores tickers with Arabic kaf/yeh; Persian keyboards type ک/ی.
+    _add_symbols(client, ["\u0643\u067e\u0627\u0631\u0633", "\u0641\u0645\u0644\u064a", "فولاد"])
+    _register(client, username="arabicletters")
+
+    res = client.get("/api/symbols", params={"q": "\u06a9\u067e\u0627\u0631\u0633"})
+    assert res.status_code == 200
+    assert [s["ticker"] for s in res.json()["symbols"]] == ["\u0643\u067e\u0627\u0631\u0633"]
+
+    res = client.get("/api/symbols", params={"q": "\u0641\u0645\u0644\u06cc"})
+    assert res.status_code == 200
+    assert [s["ticker"] for s in res.json()["symbols"]] == ["\u0641\u0645\u0644\u064a"]
+
+
+def test_symbols_endpoint_normalizes_query_symmetrically(client) -> None:
+    # A Persian-stored ticker is also found when the query uses Arabic letters.
+    _add_symbols(client, ["\u06a9\u067e\u0627 \u0647 15"])
+    _register(client, username="symmetric")
+
+    res = client.get("/api/symbols", params={"q": "\u0643\u067e\u0627 \u0647 15"})
+    assert res.status_code == 200
+    assert [s["ticker"] for s in res.json()["symbols"]] == ["\u06a9\u067e\u0627 \u0647 15"]
+
+
+def test_symbols_endpoint_matches_names_across_zwnj_and_arabic_letters(client) -> None:
+    session = client.session_factory()
+    try:
+        session.add(
+            Symbol(
+                ticker="\u0643\u067e\u0627\u0631\u0633",
+                name_fa="\u0643\u0627\u0634\u064a\u200c \u067e\u0627\u0631\u0633\u200c",
+                name_en="\u0643\u067e\u0627\u0631\u0633",
+                tsetmc_ins_code="ins-zwnj",
+                sector_fa="بورس تهران",
+                sector_en="Tehran Stock Exchange",
+                last_trade_price_toman=Decimal("1000"),
+                close_price_toman=Decimal("1000"),
+                prev_close_toman=Decimal("1000"),
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+    _register(client, username="zwnjsearch")
+
+    res = client.get("/api/symbols", params={"q": "کاشی پارس"})
+    assert res.status_code == 200
+    assert [s["ticker"] for s in res.json()["symbols"]] == ["\u0643\u067e\u0627\u0631\u0633"]
