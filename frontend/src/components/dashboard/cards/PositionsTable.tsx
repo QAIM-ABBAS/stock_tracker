@@ -123,7 +123,6 @@ export function PositionsTable({
             >
               <th className="py-3 px-4 text-start">{t.symbol}</th>
               <th className="py-3 px-3 text-start">{t.sharesHeld}</th>
-              <th className="py-3 px-3 text-start">{t.avgBuyCost}</th>
               <th className="py-3 px-3 text-start">{t.totalCost}</th>
               <th className="py-3 px-3 text-start">{t.currentPrice}</th>
               <th className="py-3 px-3 text-start">{t.currentValue}</th>
@@ -162,10 +161,6 @@ export function PositionsTable({
 
                   <td className="py-3.5 px-3 font-mono font-bold tabular-nums">
                     {formatNumber(pos.sharesHeld, lang)}
-                  </td>
-
-                  <td className="py-3.5 px-3 font-mono tabular-nums">
-                    {formatToman(m.avgCostToman, lang, 2)} {t.toman}
                   </td>
 
                   <td className="py-3.5 px-3 font-mono tabular-nums">
@@ -300,12 +295,6 @@ export function PositionsTable({
                   <span className="opacity-60">{t.sharesHeld}</span>
                   <span className="font-mono font-bold tabular-nums">
                     {formatNumber(pos.sharesHeld, lang)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="opacity-60">{t.avgBuyCost}</span>
-                  <span className="truncate font-mono tabular-nums">
-                    {formatToman(m.avgCostToman, lang)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
