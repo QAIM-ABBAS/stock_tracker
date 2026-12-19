@@ -148,8 +148,6 @@ def get_user_portfolio_state(
     options: Optional[dict[str, Any]] = None,
     position_limit: Optional[int] = None,
     position_offset: int = 0,
-    transaction_limit: Optional[int] = None,
-    transaction_offset: int = 0,
 ) -> dict[str, Any]:
     options = options or {}
     refresh_prices = bool(options.get("refreshPrices"))
@@ -357,7 +355,75 @@ def get_user_portfolio_state(
             }
         )
 
-    # ---- transaction list with symbol metadata and Jalali dates
+    return {
+        "marketStatus": {
+            "isOpen": market_status.is_open,
+            "tehranTimeStr": market_status.tehran_time_str,
+            "tehranDayOfWeek": market_status.tehran_day_of_week,
+            "statusLabelKey": market_status.status_label_key,
+        },
+        "settings": {
+            "language": settings_row.language,
+            "theme": settings_row.theme,
+            "marketDays": settings_row.market_days,
+            "marketOpenTime": settings_row.market_open_time,
+            "marketCloseTime": settings_row.market_close_time,
+        },
+        "summary": {
+            "withFees": _summary_metrics_payload(portfolio_calc.with_fees),
+            "bestPerformer": _performer_payload(portfolio_calc.best_performer),
+            "worstPerformer": _performer_payload(portfolio_calc.worst_performer),
+        },
+        "positions": page_positions,
+        "positionsTotal": positions_total,
+        "fees": {
+            "buyFeePct": dec_str(DEFAULT_FEES.buy_fee_pct),
+            "sellFeePct": dec_str(DEFAULT_FEES.sell_fee_pct),
+            "sellTaxPct": dec_str(DEFAULT_FEES.sell_tax_pct),
+        },
+        "charts": {
+            "plByStock": pl_by_stock,
+            "allocation": allocation,
+        },
+        "symbolsCatalog": [
+            {
+                "id": sym.id,
+                "ticker": sym.ticker,
+                "nameFa": sym.name_fa,
+                "nameEn": sym.name_en,
+                "sectorFa": sym.sector_fa,
+                "sectorEn": sym.sector_en,
+                "tsetmcInsCode": sym.tsetmc_ins_code,
+                "lastTradePriceToman": dec_str(sym.last_trade_price_toman),
+                "closePriceToman": dec_str(sym.close_price_toman),
+                "dailyChangePct": dec_str(sym.daily_change_pct),
+                "priceUpdatedAt": _iso(sym.price_updated_at),
+            }
+            for sym in all_symbols
+        ],
+        "lastUpdatedAt": _iso(datetime.now(UTC)),
+    }
+
+
+def get_user_transaction_log(
+    db: Session,
+    user_id: str,
+    limit: Optional[int] = None,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Newest-first transaction log for one user, paginated for the UI."""
+    all_symbols = db.execute(select(Symbol)).scalars().all()
+    sym_by_id = {s.id: s for s in all_symbols}
+    user_txs = (
+        db.execute(
+            select(Transaction)
+            .where(Transaction.user_id == user_id)
+            .order_by(Transaction.date.asc(), Transaction.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+
     enriched_transactions = []
     for tx in reversed(user_txs):
         sym = sym_by_id.get(tx.symbol_id)
@@ -399,63 +465,16 @@ def get_user_portfolio_state(
             }
         )
 
-    # ---- paginated transaction slice (summary/charts keep using the full list)
     transactions_total = len(enriched_transactions)
-    if transaction_limit and transaction_limit > 0:
+    if limit and limit > 0:
         page_transactions = enriched_transactions[
-            max(0, transaction_offset): max(0, transaction_offset) + transaction_limit
+            max(0, offset): max(0, offset) + limit
         ]
     else:
         page_transactions = enriched_transactions
 
     return {
-        "marketStatus": {
-            "isOpen": market_status.is_open,
-            "tehranTimeStr": market_status.tehran_time_str,
-            "tehranDayOfWeek": market_status.tehran_day_of_week,
-            "statusLabelKey": market_status.status_label_key,
-        },
-        "settings": {
-            "language": settings_row.language,
-            "theme": settings_row.theme,
-            "marketDays": settings_row.market_days,
-            "marketOpenTime": settings_row.market_open_time,
-            "marketCloseTime": settings_row.market_close_time,
-        },
-        "summary": {
-            "withFees": _summary_metrics_payload(portfolio_calc.with_fees),
-            "bestPerformer": _performer_payload(portfolio_calc.best_performer),
-            "worstPerformer": _performer_payload(portfolio_calc.worst_performer),
-        },
-        "positions": page_positions,
-        "positionsTotal": positions_total,
         "transactions": page_transactions,
         "transactionsTotal": transactions_total,
-        "fees": {
-            "buyFeePct": dec_str(DEFAULT_FEES.buy_fee_pct),
-            "sellFeePct": dec_str(DEFAULT_FEES.sell_fee_pct),
-            "sellTaxPct": dec_str(DEFAULT_FEES.sell_tax_pct),
-        },
-        "charts": {
-            "plByStock": pl_by_stock,
-            "allocation": allocation,
-        },
-        "symbolsCatalog": [
-            {
-                "id": sym.id,
-                "ticker": sym.ticker,
-                "nameFa": sym.name_fa,
-                "nameEn": sym.name_en,
-                "sectorFa": sym.sector_fa,
-                "sectorEn": sym.sector_en,
-                "tsetmcInsCode": sym.tsetmc_ins_code,
-                "lastTradePriceToman": dec_str(sym.last_trade_price_toman),
-                "closePriceToman": dec_str(sym.close_price_toman),
-                "dailyChangePct": dec_str(sym.daily_change_pct),
-                "priceUpdatedAt": _iso(sym.price_updated_at),
-            }
-            for sym in all_symbols
-        ],
-        "lastUpdatedAt": _iso(datetime.now(UTC)),
     }
 

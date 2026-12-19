@@ -1,4 +1,4 @@
-"""Transaction log endpoints: /api/transactions/create|update|delete."""
+"""Transaction log endpoints: /api/transactions (GET list, POST create, PUT update, DELETE delete)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,10 @@ from ..services.calculator import (
     calculate_buy_from_amount,
     calculate_position,
 )
-from ..services.portfolio_service import get_user_portfolio_state
+from ..services.portfolio_service import (
+    get_user_portfolio_state,
+    get_user_transaction_log,
+)
 from ..utils.format import dec_str, normalize_numeric_input
 from ..utils.jalali import jalali_to_gregorian_utc
 
@@ -61,6 +64,22 @@ def _user_payload(user: User) -> dict[str, Any]:
         "fullName": user.full_name,
         "balance": dec_str(user.balance),
     }
+
+
+@router.get("")
+def list_transactions(
+    limit: int = 10,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    if limit < 1:
+        limit = 10
+    if limit > 100:
+        limit = 100
+    if offset < 0:
+        offset = 0
+    return get_user_transaction_log(db, user.id, limit=limit, offset=offset)
 
 
 @router.post("/create")

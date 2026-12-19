@@ -129,3 +129,35 @@ def test_sell_more_than_held_is_rejected(client) -> None:
         },
     )
     assert res.status_code == 400, res.json()
+
+
+def test_transaction_log_is_served_by_its_own_endpoint(client) -> None:
+    _register(client)
+    symbol_id = _add_symbol(client.session_factory)
+    _fund(client)
+    for tx_type in ("buy", "sell"):
+        res = client.post(
+            "/api/transactions/create",
+            json={
+                "symbolId": symbol_id,
+                "type": tx_type,
+                "priceToman": "1500",
+                "shares": "100",
+            },
+        )
+        assert res.status_code == 200, res.json()
+
+    res = client.get("/api/transactions", params={"limit": 1, "offset": 0})
+    assert res.status_code == 200, res.json()
+    data = res.json()
+    assert data["transactionsTotal"] == 2
+    assert len(data["transactions"]) == 1
+    assert data["transactions"][0]["type"] == "sell"
+
+    res = client.get("/api/transactions", params={"limit": 1, "offset": 1})
+    assert res.status_code == 200, res.json()
+    assert res.json()["transactions"][0]["type"] == "buy"
+
+    portfolio = client.get("/api/portfolio").json()
+    assert "transactions" not in portfolio
+    assert "transactionsTotal" not in portfolio

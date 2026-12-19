@@ -140,6 +140,31 @@ export interface SymbolHistoryResponse {
 }
 
 
+/** One row of `GET /api/transactions` -> `transactions`. */
+export interface TransactionDTO {
+  id: string;
+  symbolId: string;
+  ticker: string;
+  nameFa: string;
+  nameEn: string;
+  type: "buy" | "sell";
+  priceToman: string;
+  shares: string;
+  totalAmountToman: string;
+  investedAmountInputToman?: string | null;
+  leftoverCashToman: string;
+  date: string;
+  jalaliDateFa: string;
+  jalaliDateEn: string;
+  note: string;
+}
+
+/** Full `GET /api/transactions?limit=&offset=` payload for the transaction log. */
+export interface TransactionsApiResponse {
+  transactions: TransactionDTO[];
+  transactionsTotal: number;
+}
+
 /** Full `GET /api/portfolio` payload consumed by the dashboard. */
 export interface PortfolioApiResponse {
   user: {
@@ -184,25 +209,6 @@ export interface PortfolioApiResponse {
   positions: EnrichedPositionDTO[];
   /** Total number of open positions (may exceed the returned page size). */
   positionsTotal: number;
-  /** Total number of transactions (may exceed the returned page size). */
-  transactionsTotal: number;
-  transactions: Array<{
-    id: string;
-    symbolId: string;
-    ticker: string;
-    nameFa: string;
-    nameEn: string;
-    type: "buy" | "sell";
-    priceToman: string;
-    shares: string;
-    totalAmountToman: string;
-    investedAmountInputToman?: string | null;
-    leftoverCashToman: string;
-    date: string;
-    jalaliDateFa: string;
-    jalaliDateEn: string;
-    note: string;
-  }>;
   charts: {
     plByStock: Array<{
       symbolId: string;

@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiErrorMessage, getJson, sendJson } from "@/lib/api";
 import { Language } from "@/i18n/translations";
-import type { PortfolioApiResponse } from "@/types/api";
+import type {
+  PortfolioApiResponse,
+  TransactionDTO,
+  TransactionsApiResponse,
+} from "@/types/api";
+
+const TRANSACTIONS_PAGE_SIZE = 10;
 
 export interface SettingsInput {
   marketOpenTime: string;
@@ -27,6 +33,9 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   const [loading, setLoading] = useState(true);
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
   const [refreshingQuotes, setRefreshingQuotes] = useState(false);
+  const [transactions, setTransactions] = useState<TransactionDTO[]>([]);
+  const [transactionsTotal, setTransactionsTotal] = useState(0);
+  const [transactionsLoading, setTransactionsLoading] = useState(false);
 
   const apply = useCallback((data: PortfolioApiResponse) => {
     setPortfolio(data);
@@ -81,36 +90,48 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     }
   }, [apply]);
 
-  /** Fetch the next page of transactions and append them to `portfolio.transactions`. */
-  const loadMoreTransactions = useCallback(async () => {
-    if (!portfolio) return;
-    const offset = portfolio.transactions.length;
-    const res = await getJson<PortfolioApiResponse>(
-      `/api/portfolio?transaction_limit=10&transaction_offset=${offset}`
+  /** Fetch the first page of the transaction log from the dedicated endpoint. */
+  const loadTransactions = useCallback(async () => {
+    setTransactionsLoading(true);
+    const res = await getJson<TransactionsApiResponse>(
+      `/api/transactions?limit=${TRANSACTIONS_PAGE_SIZE}&offset=0`
     );
-    if (res.ok && res.data) {
-      const data = res.data;
-      setPortfolio((prev) =>
-        prev
-          ? {
-              ...prev,
-              transactions: [...prev.transactions, ...data.transactions],
-              transactionsTotal: data.transactionsTotal,
-            }
-          : data
-      );
+    if (res.status === 401) {
+      setIsUnauthenticated(true);
+    } else if (res.ok && res.data) {
+      setTransactions(res.data.transactions);
+      setTransactionsTotal(res.data.transactionsTotal);
     }
-  }, [portfolio]);
+    setTransactionsLoading(false);
+  }, []);
+
+  /** Fetch the next page of transactions and append them to the log. */
+  const loadMoreTransactions = useCallback(async () => {
+    const offset = transactions.length;
+    const res = await getJson<TransactionsApiResponse>(
+      `/api/transactions?limit=${TRANSACTIONS_PAGE_SIZE}&offset=${offset}`
+    );
+    if (res.status === 401) {
+      setIsUnauthenticated(true);
+    } else if (res.ok && res.data) {
+      const data = res.data;
+      setTransactions((prev) => [...prev, ...data.transactions]);
+      setTransactionsTotal(data.transactionsTotal);
+    }
+  }, [transactions.length]);
 
   /** Reset the transactions list back to the first page. */
   const resetTransactions = useCallback(async () => {
-    const res = await getJson<PortfolioApiResponse>(
-      "/api/portfolio?transaction_limit=10&transaction_offset=0"
+    const res = await getJson<TransactionsApiResponse>(
+      `/api/transactions?limit=${TRANSACTIONS_PAGE_SIZE}&offset=0`
     );
-    if (res.ok && res.data) {
-      apply(res.data);
+    if (res.status === 401) {
+      setIsUnauthenticated(true);
+    } else if (res.ok && res.data) {
+      setTransactions(res.data.transactions);
+      setTransactionsTotal(res.data.transactionsTotal);
     }
-  }, [apply]);
+  }, []);
 
   useEffect(() => {
     void refresh(false);
@@ -124,6 +145,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
       );
       if (res.ok && res.data) {
         apply(res.data);
+        await loadTransactions();
         notify(lang === "fa" ? "تراکنش حذف شد." : "Transaction deleted.");
         return true;
       }
@@ -135,7 +157,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
       );
       return false;
     },
-    [apply, lang, notify]
+    [apply, lang, loadTransactions, notify]
   );
 
   const saveSettings = useCallback(
@@ -220,6 +242,8 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     await sendJson("/api/auth/logout", "POST");
     setIsUnauthenticated(true);
     setPortfolio(null);
+    setTransactions([]);
+    setTransactionsTotal(0);
   }, []);
 
   return {
@@ -227,10 +251,14 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     loading,
     isUnauthenticated,
     refreshingQuotes,
+    transactions,
+    transactionsTotal,
+    transactionsLoading,
     refresh,
     apply,
     loadMorePositions,
     resetPositions,
+    loadTransactions,
     loadMoreTransactions,
     resetTransactions,
     deleteTransaction,

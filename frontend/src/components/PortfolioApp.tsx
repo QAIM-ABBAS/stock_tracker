@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { Navigate, Route, Routes, useMatch, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { Language } from "@/i18n/translations";
 import { routes } from "@/lib/routes";
@@ -29,6 +29,8 @@ export function PortfolioApp() {
   const [theme, setTheme] = useState<Theme>("light");
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const isTransactionsRoute = location.pathname === routes.transactions;
   // The open symbol (if any) is part of the URL: /stocks/:symbolId
   const stockMatch = useMatch("/stocks/:symbolId");
   const openSymbolId = stockMatch?.params.symbolId ?? null;
@@ -50,10 +52,14 @@ export function PortfolioApp() {
     loading,
     isUnauthenticated,
     refreshingQuotes,
+    transactions,
+    transactionsTotal,
+    transactionsLoading,
     refresh,
     apply,
     loadMorePositions,
     resetPositions,
+    loadTransactions,
     loadMoreTransactions,
     resetTransactions,
     deleteTransaction,
@@ -63,6 +69,14 @@ export function PortfolioApp() {
     register,
     logout,
   } = usePortfolio(lang, notify);
+
+  const sessionReady = !loading && !isUnauthenticated && portfolio !== null;
+
+  // Fetch the transaction log only while the user is on the transaction page.
+  useEffect(() => {
+    if (!sessionReady || !isTransactionsRoute) return;
+    void loadTransactions();
+  }, [sessionReady, isTransactionsRoute, loadTransactions]);
 
   const isDark = theme === "dark";
 
@@ -204,11 +218,10 @@ export function PortfolioApp() {
             path={routes.transactions}
             element={
               <TransactionsView
-                transactions={portfolio.transactions}
-                transactionsTotal={portfolio.transactionsTotal}
-                hasMore={
-                  portfolio.transactions.length < portfolio.transactionsTotal
-                }
+                transactions={transactions}
+                transactionsTotal={transactionsTotal}
+                hasMore={transactions.length < transactionsTotal}
+                loading={transactionsLoading}
                 positions={portfolio.positions}
                 lang={lang}
                 theme={theme}
@@ -259,6 +272,7 @@ export function PortfolioApp() {
         }}
         onSubmitted={(updated) => {
           apply(updated as PortfolioApiResponse);
+          if (isTransactionsRoute) void loadTransactions();
           notify(
             lang === "fa"
               ? "تراکنش با موفقیت ثبت شد و موقعیت‌ها بازمحاسبه شدند."

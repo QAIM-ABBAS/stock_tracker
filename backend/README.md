@@ -43,6 +43,7 @@ with PostgreSQL and the frontend, and runs a healthcheck against `/api/health`.
 | POST | `/api/auth/{register,login,logout,refresh,change-password}` | register, login, logout, refresh token, change password |
 | GET | `/api/portfolio` | `?refresh=true` re-fetches TSETMC quotes |
 | POST | `/api/portfolio/{cash-adjust,add-cash}` | cash wallet adjustment (`direction: add\|deduct`), legacy deposit-only `add-cash` |
+| GET | `/api/transactions` | `?limit=&offset=` newest-first transaction log; loaded only by the transaction page |
 | POST | `/api/transactions/create` | create a transaction; buys spend the cash wallet, sells credit it |
 | PUT | `/api/transactions/update` | edit a transaction and re-apply its cash effect |
 | DELETE | `/api/transactions/delete` | delete a transaction (`?id=`) and refund/claw back cash |

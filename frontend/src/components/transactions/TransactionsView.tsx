@@ -3,21 +3,23 @@ import { Edit3, Trash2 } from "lucide-react";
 import { formatToman, formatNumber } from "@/lib/format";
 import { translations, Language } from "@/i18n/translations";
 import type { EditableTransaction } from "@/components/TransactionModal";
-import type { EnrichedPositionDTO, PortfolioApiResponse } from "@/types/api";
+import type { EnrichedPositionDTO, TransactionDTO } from "@/types/api";
 import type { Theme } from "@/types/ui";
 import { DashboardCard } from "@/components/dashboard/cards/DashboardCard";
 
 /** Number of transaction rows shown per page. Matches the backend default. */
 const PAGE_SIZE = 10;
 
-type TransactionRow = PortfolioApiResponse["transactions"][number];
+type TransactionRow = TransactionDTO;
 
 interface TransactionsViewProps {
-  transactions: PortfolioApiResponse["transactions"];
+  transactions: TransactionDTO[];
   /** Total number of transactions across all pages. */
   transactionsTotal: number;
   /** Whether more transactions remain to be loaded. */
   hasMore: boolean;
+  /** True while the initial `GET /api/transactions` request is in flight. */
+  loading: boolean;
   /** Only used to populate the symbol filter. */
   positions: EnrichedPositionDTO[];
   lang: Language;
@@ -44,6 +46,7 @@ export function TransactionsView({
   onLoadMore,
   onReset,
   hasMore,
+  loading,
 }: TransactionsViewProps) {
   const t = translations[lang];
   const isDark = theme === "dark";
@@ -116,7 +119,11 @@ export function TransactionsView({
         </div>
       </div>
 
-      {isEmpty ? (
+      {loading && transactions.length === 0 ? (
+        <div className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+          {lang === "fa" ? "در حال بارگذاری تراکنش‌ها..." : "Loading transactions..."}
+        </div>
+      ) : isEmpty ? (
         <div className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
           {lang === "fa" ? "هیچ تراکنشی ثبت نشده است." : "No transactions yet."}
         </div>
