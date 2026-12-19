@@ -1,4 +1,4 @@
-import { BarChart3, Layers, Briefcase, Settings, LogOut } from "lucide-react";
+import { BarChart3, Layers, Settings, LogOut } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { translations, Language } from "@/i18n/translations";
 import { routes } from "@/lib/routes";
@@ -34,12 +34,6 @@ export function MobileNav({ lang, theme, username, onLogout }: MobileNavProps) {
       label: t.navTransactionsShort,
       icon: Layers,
       isActive: pathname === routes.transactions,
-    },
-    {
-      to: routes.brokers,
-      label: t.navBrokersShort,
-      icon: Briefcase,
-      isActive: pathname === routes.brokers,
     },
     {
       to: routes.settings,

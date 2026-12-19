@@ -2,7 +2,6 @@
 export const routes = {
   dashboard: "/dashboard",
   transactions: "/transactions",
-  brokers: "/brokers",
   settings: "/settings",
   /** Per-symbol view; the symbol id becomes part of the browser URL. */
   stockDetail: (symbolId: string) => `/stocks/${encodeURIComponent(symbolId)}`,

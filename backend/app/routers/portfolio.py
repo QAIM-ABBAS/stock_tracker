@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import error, require_user
-from ..models import Broker, Symbol, Transaction, User
+from ..models import Symbol, Transaction, User
 from ..services.portfolio_service import get_user_portfolio_state
 from ..utils.format import dec_str, normalize_numeric_input
 
@@ -133,25 +133,10 @@ def portfolio_action(
         def days_ago(days: int) -> datetime:
             return now - timedelta(days=days)
 
-        # The acceptance scenario requires a broker (broker_id is NOT NULL).
-        # We do not auto-create a default broker; the user must add one first.
-        broker = (
-            db.execute(select(Broker).where(Broker.user_id == user.id).order_by(Broker.id.asc()))
-            .scalars()
-            .first()
-        )
-        if broker is None:
-            return error(
-                400,
-                "کارگزاری ثبت نشده است. قبل از اجرای سنمای پذیرش یک کارگزاری اضافه کنید. / "
-                "No broker registered. Add a broker before running the acceptance scenario.",
-            )
-
         rows = [
             Transaction(
                 user_id=user.id,
                 symbol_id=fabahonar.id,
-                broker_id=broker.id,
                 type="buy",
                 price_toman="1503",
                 shares="6653",
@@ -170,7 +155,6 @@ def portfolio_action(
                 Transaction(
                     user_id=user.id,
                     symbol_id=fabahonar.id,
-                    broker_id=broker.id,
                     type="buy",
                     price_toman="1400",
                     shares="1000",
@@ -189,7 +173,6 @@ def portfolio_action(
                 Transaction(
                     user_id=user.id,
                     symbol_id=fabahonar.id,
-                    broker_id=broker.id,
                     type="sell",
                     price_toman="1600",
                     shares="2000",

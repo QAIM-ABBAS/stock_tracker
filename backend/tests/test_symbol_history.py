@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from backend.app.models import Broker, Symbol, SymbolDailyPrice, Transaction, User
+from backend.app.models import Symbol, SymbolDailyPrice, Transaction, User
 from backend.app.providers.price_provider import (
     DailyPricePoint,
     TsetmcPriceProvider,
@@ -168,22 +168,10 @@ def test_history_marks_the_users_buys_and_sells(client, monkeypatch) -> None:
 
     session = client.session_factory()
     try:
-        broker = Broker(
-            user_id=user_id,
-            name="کارگزاری تست",
-            buy_fee_pct=Decimal("0"),
-            sell_fee_pct=Decimal("0"),
-            sell_tax_pct=Decimal("0"),
-        )
-        session.add(broker)
-        session.commit()
-        session.refresh(broker)
-
         session.add(
             Transaction(
                 user_id=user_id,
                 symbol_id=symbol_id,
-                broker_id=broker.id,
                 type="buy",
                 price_toman=Decimal("1234"),
                 shares=Decimal("100"),
@@ -194,7 +182,6 @@ def test_history_marks_the_users_buys_and_sells(client, monkeypatch) -> None:
             Transaction(
                 user_id=user_id,
                 symbol_id=symbol_id,
-                broker_id=broker.id,
                 type="sell",
                 price_toman=Decimal("1400"),
                 shares=Decimal("40"),

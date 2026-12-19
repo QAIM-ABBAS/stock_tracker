@@ -45,7 +45,7 @@ with PostgreSQL and the frontend, and runs a healthcheck against `/api/health`.
 | POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
 | GET | `/api/symbols` | `?q=` search over ticker/name columns (min 2 chars, `LIMIT 20`, database only) |
 | GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock chart; cached in `symbol_daily_prices` per trading day |
-| PUT | `/api/settings` | fees, tax, language, theme, market hours |
+| PUT | `/api/settings` | language, theme, market hours |
 | GET | `/api/health` | `{"ok": true}` |
 
 Auth is JWT in httpOnly cookies (`pt_access_token`, `pt_refresh_token`,

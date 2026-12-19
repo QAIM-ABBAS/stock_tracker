@@ -12,7 +12,6 @@ from typing import Optional
 from uuid import uuid4
 
 from sqlalchemy import (
-    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -24,7 +23,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 def utcnow() -> datetime:
@@ -128,45 +127,10 @@ class Symbol(Base):
     )
 
 
-class Broker(Base):
-    __tablename__ = "brokers"
-    __table_args__ = (
-        Index("brokers_user_id_idx", "user_id"),
-    )
-
-    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
-    user_id: Mapped[str] = mapped_column(
-        UUIDType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    buy_fee_pct: Mapped[Decimal] = mapped_column(
-        Numeric(10, 6), nullable=False, default=Decimal("0.003712"),
-        server_default=text("0.003712"),
-    )
-    sell_fee_pct: Mapped[Decimal] = mapped_column(
-        Numeric(10, 6), nullable=False, default=Decimal("0.003800"),
-        server_default=text("0.003800"),
-    )
-    sell_tax_pct: Mapped[Decimal] = mapped_column(
-        Numeric(10, 6), nullable=False, default=Decimal("0.005000"),
-        server_default=text("0.005000"),
-    )
-    is_default: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("false")
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
-    )
-
-
 class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
         Index("transactions_user_symbol_date_idx", "user_id", "symbol_id", "date"),
-        Index("transactions_broker_id_idx", "broker_id"),
     )
 
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=new_uuid)
@@ -176,10 +140,6 @@ class Transaction(Base):
     symbol_id: Mapped[str] = mapped_column(
         UUIDType, ForeignKey("symbols.id", ondelete="CASCADE"), nullable=False
     )
-    broker_id: Mapped[str] = mapped_column(
-        UUIDType, ForeignKey("brokers.id", ondelete="RESTRICT"), nullable=False
-    )
-    broker: Mapped["Broker"] = relationship(foreign_keys=[broker_id])
     type: Mapped[str] = mapped_column(String(16), nullable=False)
     price_toman: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
     shares: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)

@@ -42,7 +42,7 @@ export function PositionSummaryCard({
         </div>
       </div>
 
-      {/* Position P&L (all prices include the transacting broker's fees & tax) */}
+      {/* Position P&L (all prices include fees & tax) */}
       <div
         className={`rounded-xl border p-4 space-y-2 text-xs ${
           isDark

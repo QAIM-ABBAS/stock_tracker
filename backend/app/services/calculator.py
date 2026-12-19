@@ -1,8 +1,8 @@
 """Position and Portfolio P/L calculation engine (Decimal-only).
 
-All pricing is fee-inclusive: every buy applies its broker's buy commission and
-every sell applies its broker's sell commission plus the statutory sell transfer
-tax. There is no ``without_fees`` mode anymore.
+All pricing is fee-inclusive: every buy applies the buy commission and every
+sell applies the sell commission plus the statutory sell transfer tax. There is
+no ``without_fees`` mode anymore.
 
 Full parity port of ``frontend/src/lib/calculator.ts``:
 
@@ -11,8 +11,8 @@ Full parity port of ``frontend/src/lib/calculator.ts``:
   so that ``cost_with_fees`` never exceeds the invested budget)
 - Weighted-average buy price across multiple buy lots (fee-inclusive)
 - Average-cost method for sell realization (fee-inclusive)
-- Per-transaction Iranian broker buy/sell fees and sell transfer tax
-  (each transaction carries the fee rates of its broker)
+- Per-transaction Iranian buy/sell fees and sell transfer tax
+  (default rates in ``DEFAULT_FEES``, with optional per-record overrides)
 - Portfolio aggregation with best/worst performers
 """
 
@@ -49,10 +49,10 @@ class InsufficientSharesError(ValueError):
 
 @dataclass(frozen=True)
 class FeeSettings:
-    """Broker fee and tax rates applied to a position's transactions."""
+    """Fee and tax rates applied to a position's transactions."""
 
     buy_fee_pct: Decimal = Decimal("0.003712")   # 0.3712% default equity buy fee
-    sell_fee_pct: Decimal = Decimal("0.003800")  # 0.38% default equity broker sell fee
+    sell_fee_pct: Decimal = Decimal("0.003812")  # 0.3812% default equity sell fee
     sell_tax_pct: Decimal = Decimal("0.005000")  # 0.50% statutory sell transfer tax
 
     @property
@@ -64,13 +64,17 @@ class FeeSettings:
         return ONE + self.buy_fee_pct
 
 
+# Single set of fee rates used for every transaction.
+DEFAULT_FEES = FeeSettings()
+
+
 @dataclass(frozen=True)
 class TransactionRecord:
     """Immutable transaction record from the user's transaction log.
 
-    Every transaction must carry a broker, so ``buy_fee_pct``/``sell_fee_pct``/
-    ``sell_tax_pct`` are always populated from the transaction's broker and take
-    precedence over the global ``FeeSettings`` passed to ``calculate_position``.
+    ``buy_fee_pct``/``sell_fee_pct``/``sell_tax_pct`` are optional per-record
+    overrides; when omitted they fall back to the ``FeeSettings`` passed to
+    ``calculate_position`` (``DEFAULT_FEES`` in the running app).
     """
 
     type: Literal["buy", "sell"]
@@ -243,7 +247,7 @@ def calculate_position(
     """
     Recomputes a stock position from the transaction log using weighted-average buy cost
     and the average-cost method for sells. All values are fee-inclusive using each
-    transaction's broker rates (falling back to ``fees`` for the current-value exit rate).
+    transaction's fee rates if present (falling back to ``fees`` for everything else).
     """
     sorted_txs = sorted(
         transactions,
@@ -264,7 +268,7 @@ def calculate_position(
         tx_price = _dec(tx.price_toman)
         leftover = _dec(tx.leftover_cash_toman)
 
-        # Per-transaction broker fees fall back to the global FeeSettings.
+        # Per-transaction fee overrides fall back to the supplied FeeSettings.
         tx_buy_fee_pct = _dec(tx.buy_fee_pct) if tx.buy_fee_pct is not None else fees.buy_fee_pct
         tx_sell_fee_pct = _dec(tx.sell_fee_pct) if tx.sell_fee_pct is not None else fees.sell_fee_pct
         tx_sell_tax_pct = _dec(tx.sell_tax_pct) if tx.sell_tax_pct is not None else fees.sell_tax_pct

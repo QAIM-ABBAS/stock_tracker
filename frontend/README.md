@@ -78,10 +78,10 @@ Transactions for each symbol are replayed chronologically (`ORDER BY date ASC, i
    - Remaining shares: $S_{\text{total}} \leftarrow S_{\text{total}} - S_{\text{sell}}$.
    - Remaining cost basis: $C_{\text{total}} \leftarrow C_{\text{total}} - C_{\text{sold}}$ (thus $\bar{P}$ is unchanged by a partial sell).
 
-### 2.4 Default Iranian Broker Fee Rates (Editable in Settings)
-- **Buy Commission (`buyFeePct`)**: Default `0.3712%` (`0.003712`)
-- **Sell Commission (`sellFeePct`)**: Default `0.38%` (`0.003800`)
-- **Sell Transfer Tax (`sellTaxPct`)**: Default `0.50%` (`0.005000`) — Total sell exit rate = `0.88%`.
+### 2.4 Fixed Iranian Fee Rates
+- **Buy Commission (`buy_fee_pct`)**: `0.3712%` (`0.003712`)
+- **Sell Commission (`sell_fee_pct`)**: `0.3812%` (`0.003812`)
+- **Sell Transfer Tax (`sell_tax_pct`)**: `0.5000%` (`0.005000`) — Total sell exit rate = `0.8812%`.
 
 ### 2.5 Mandatory Acceptance Test Verification (`فباهنر`)
 1. **Step 1**: Invest `10,000,000` Toman at `1,503` Toman:

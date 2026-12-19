@@ -14,13 +14,13 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Broker, Symbol, Transaction
+from ..models import Symbol, Transaction
 from ..providers.price_provider import MarketScheduleConfig, default_price_provider, get_tehran_market_status
 from ..security import get_or_create_user_settings
 from ..utils.format import dec_str, to_fixed
 from ..utils.jalali import format_jalali_date
 from .calculator import (
-    FeeSettings,
+    DEFAULT_FEES,
     PortfolioResult,
     PositionResult,
     TransactionRecord,
@@ -99,9 +99,6 @@ def _to_record(tx: Transaction) -> TransactionRecord:
         invested_amount_input_toman=tx.invested_amount_input_toman,
         leftover_cash_toman=tx.leftover_cash_toman or ZERO,
         note=tx.note,
-        buy_fee_pct=tx.broker.buy_fee_pct if tx.broker else None,
-        sell_fee_pct=tx.broker.sell_fee_pct if tx.broker else None,
-        sell_tax_pct=tx.broker.sell_tax_pct if tx.broker else None,
     )
 
 
@@ -169,16 +166,6 @@ def get_user_portfolio_state(
         .scalars()
         .all()
     )
-    user_brokers = (
-        db.execute(
-            select(Broker)
-            .where(Broker.user_id == user_id)
-            .order_by(Broker.is_default.desc(), Broker.name.asc())
-        )
-        .scalars()
-        .all()
-    )
-
     schedule = MarketScheduleConfig(
         market_days=settings_row.market_days,
         market_open_time=settings_row.market_open_time,
@@ -214,22 +201,12 @@ def get_user_portfolio_state(
 
         price_updated_at = _iso(sym.price_updated_at)
 
-        # Effective exit fees for this position: the broker of the latest buy lot.
-        symbol_buy_txs = [tx for tx in symbol_txs if tx.type == "buy" and tx.broker_id is not None]
-        effective_broker_tx = symbol_buy_txs[-1] if symbol_buy_txs else None
-        effective_broker = effective_broker_tx.broker if effective_broker_tx else None
-        symbol_fees = FeeSettings(
-            buy_fee_pct=effective_broker.buy_fee_pct if effective_broker else Decimal("0"),
-            sell_fee_pct=effective_broker.sell_fee_pct if effective_broker else Decimal("0"),
-            sell_tax_pct=effective_broker.sell_tax_pct if effective_broker else Decimal("0"),
-        )
-
         calc = calculate_position(
             symbol_id=sym.id,
             ticker=sym.ticker,
             transactions=[_to_record(tx) for tx in symbol_txs],
             current_price_toman=effective_price,
-            fees=symbol_fees,
+            fees=DEFAULT_FEES,
             name_fa=sym.name_fa,
             name_en=sym.name_en,
         )
@@ -387,23 +364,17 @@ def get_user_portfolio_state(
         # Actual money moved: buy includes buy fee, sell is net of sell fee + tax.
         price_dec = Decimal(str(tx.price_toman))
         shares_dec = Decimal(str(tx.shares))
-        broker = tx.broker
         if tx.type == "buy":
             if tx.invested_amount_input_toman is not None:
                 total_with_fees = Decimal(str(tx.invested_amount_input_toman))
-            elif broker is not None:
-                total_with_fees = shares_dec * price_dec * (
-                    Decimal("1") + broker.buy_fee_pct
-                )
             else:
-                total_with_fees = shares_dec * price_dec
+                total_with_fees = shares_dec * price_dec * (
+                    Decimal("1") + DEFAULT_FEES.buy_fee_pct
+                )
         else:
-            if broker is not None:
-                total_with_fees = shares_dec * price_dec * (
-                    Decimal("1") - broker.sell_fee_pct - broker.sell_tax_pct
-                )
-            else:
-                total_with_fees = shares_dec * price_dec
+            total_with_fees = shares_dec * price_dec * (
+                Decimal("1") - DEFAULT_FEES.total_exit_rate
+            )
         enriched_transactions.append(
             {
                 "id": tx.id,
@@ -421,8 +392,6 @@ def get_user_portfolio_state(
                     else None
                 ),
                 "leftoverCashToman": dec_str(tx.leftover_cash_toman),
-                "brokerId": tx.broker_id,
-                "brokerName": tx.broker.name if tx.broker else None,
                 "date": _iso(tx.date),
                 "jalaliDateFa": format_jalali_date(tx.date, "fa"),
                 "jalaliDateEn": format_jalali_date(tx.date, "en"),
@@ -462,17 +431,11 @@ def get_user_portfolio_state(
         "positionsTotal": positions_total,
         "transactions": page_transactions,
         "transactionsTotal": transactions_total,
-        "brokers": [
-            {
-                "id": b.id,
-                "name": b.name,
-                "buyFeePct": dec_str(b.buy_fee_pct),
-                "sellFeePct": dec_str(b.sell_fee_pct),
-                "sellTaxPct": dec_str(b.sell_tax_pct),
-                "isDefault": b.is_default,
-            }
-            for b in user_brokers
-        ],
+        "fees": {
+            "buyFeePct": dec_str(DEFAULT_FEES.buy_fee_pct),
+            "sellFeePct": dec_str(DEFAULT_FEES.sell_fee_pct),
+            "sellTaxPct": dec_str(DEFAULT_FEES.sell_tax_pct),
+        },
         "charts": {
             "plByStock": pl_by_stock,
             "allocation": allocation,

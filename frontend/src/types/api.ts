@@ -84,14 +84,11 @@ export interface SymbolDTO {
   priceUpdatedAt: string;
 }
 
-/** A user-created broker with custom fee and tax rates. */
-export interface BrokerDTO {
-  id: string;
-  name: string;
+/** Fixed fee and tax rates used for every transaction (decimal ratios). */
+export interface FeeRatesDTO {
   buyFeePct: string;
   sellFeePct: string;
   sellTaxPct: string;
-  isDefault: boolean;
 }
 
 /** Windows offered by the stock detail growth chart. */
@@ -201,8 +198,6 @@ export interface PortfolioApiResponse {
     totalAmountToman: string;
     investedAmountInputToman?: string | null;
     leftoverCashToman: string;
-    brokerId: string | null;
-    brokerName: string | null;
     date: string;
     jalaliDateFa: string;
     jalaliDateEn: string;
@@ -229,7 +224,7 @@ export interface PortfolioApiResponse {
     }>;
   };
   symbolsCatalog: SymbolDTO[];
-  brokers: BrokerDTO[];
+  fees: FeeRatesDTO;
   lastUpdatedAt: string;
 }
 

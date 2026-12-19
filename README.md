@@ -64,7 +64,7 @@ nginx at `/healthz`.
 | POST/PUT/DELETE | `/api/transactions` | transaction log with share-count validation |
 | GET | `/api/symbols` | `?q=` symbol search over ticker and names (min 2 chars, 20 results; database only, table seeded on first run) |
 | GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock detail growth chart (cached per trading day) |
-| PUT | `/api/settings` | fees, tax, language, theme, market hours |
+| PUT | `/api/settings` | language, theme, market hours |
 | GET | `/api/health` | liveness probe |
 
 See `backend/README.md` and `frontend/README.md` for per-side details, and

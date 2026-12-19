@@ -1,18 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import Decimal from "decimal.js";
 import { apiErrorMessage, getJson, sendJson } from "@/lib/api";
-import { normalizeNumericInput } from "@/lib/format";
 import { Language } from "@/i18n/translations";
 import type { PortfolioApiResponse } from "@/types/api";
-
-/** Broker form values as typed by the user; percentages, not fractions. */
-export interface BrokerInput {
-  name: string;
-  buyFeePct: string;
-  sellFeePct: string;
-  sellTaxPct: string;
-  isDefault: boolean;
-}
 
 export interface SettingsInput {
   marketOpenTime: string;
@@ -24,11 +13,6 @@ export interface RegisterInput {
   username: string;
   fullName: string;
   password: string;
-}
-
-/** Converts a typed percentage ("0.3712") into the API's fraction ("0.003712"). */
-function percentToRate(value: string): string {
-  return new Decimal(normalizeNumericInput(value)).div(100).toFixed(6);
 }
 
 /**
@@ -196,96 +180,6 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     [lang, notify]
   );
 
-  const createBroker = useCallback(
-    async (input: BrokerInput) => {
-      const res = await sendJson<PortfolioApiResponse>("/api/brokers", "POST", {
-        name: input.name.trim(),
-        buyFeePct: percentToRate(input.buyFeePct),
-        sellFeePct: percentToRate(input.sellFeePct),
-        sellTaxPct: percentToRate(input.sellTaxPct),
-        isDefault: false,
-      });
-      if (res.ok && res.data) {
-        apply(res.data);
-        notify(lang === "fa" ? "کارگزاری ثبت شد." : "Broker created.");
-        return true;
-      }
-      notify(apiErrorMessage(res.data, "Failed to create broker."));
-      return false;
-    },
-    [apply, lang, notify]
-  );
-
-  const updateBroker = useCallback(
-    async (id: string, input: BrokerInput) => {
-      const res = await sendJson<PortfolioApiResponse>(
-        `/api/brokers/${id}`,
-        "PUT",
-        {
-          name: input.name.trim(),
-          buyFeePct: percentToRate(input.buyFeePct),
-          sellFeePct: percentToRate(input.sellFeePct),
-          sellTaxPct: percentToRate(input.sellTaxPct),
-          isDefault: input.isDefault,
-        }
-      );
-      if (res.ok && res.data) {
-        apply(res.data);
-        notify(
-          lang === "fa" ? "کارگزاری به‌روزرسانی شد." : "Broker updated."
-        );
-        return true;
-      }
-      notify(apiErrorMessage(res.data, "Failed to update broker."));
-      return false;
-    },
-    [apply, lang, notify]
-  );
-
-  const deleteBroker = useCallback(
-    async (id: string) => {
-      const confirmed = window.confirm(
-        lang === "fa" ? "حذف این کارگزاری؟" : "Delete this broker?"
-      );
-      if (!confirmed) return false;
-
-      const res = await sendJson<PortfolioApiResponse>(
-        `/api/brokers/${id}`,
-        "DELETE"
-      );
-      if (res.ok && res.data) {
-        apply(res.data);
-        notify(lang === "fa" ? "کارگزاری حذف شد." : "Broker deleted.");
-        return true;
-      }
-      notify(apiErrorMessage(res.data, "Failed to delete broker."));
-      return false;
-    },
-    [apply, lang, notify]
-  );
-
-  const setDefaultBroker = useCallback(
-    async (id: string) => {
-      const res = await sendJson<PortfolioApiResponse>(
-        `/api/brokers/${id}`,
-        "PUT",
-        { isDefault: true }
-      );
-      if (res.ok && res.data) {
-        apply(res.data);
-        notify(
-          lang === "fa"
-            ? "کارگزاری پیش‌فرض تنظیم شد."
-            : "Default broker set."
-        );
-        return true;
-      }
-      notify(apiErrorMessage(res.data, "Failed to set default broker."));
-      return false;
-    },
-    [apply, lang, notify]
-  );
-
   /** Returns an error message on failure, or `null` when the session started. */
   const login = useCallback(
     async (identifier: string, password: string) => {
@@ -339,10 +233,6 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     deleteTransaction,
     saveSettings,
     changePassword,
-    createBroker,
-    updateBroker,
-    deleteBroker,
-    setDefaultBroker,
     login,
     register,
     logout,

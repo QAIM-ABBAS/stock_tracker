@@ -55,7 +55,7 @@ class TestPortfolioCalculator(unittest.TestCase):
     def test_buy_from_amount_never_exceeds_budget_with_fee(self) -> None:
         fees = FeeSettings(
             buy_fee_pct=Decimal("0.003712"),
-            sell_fee_pct=Decimal("0.003800"),
+            sell_fee_pct=Decimal("0.003812"),
             sell_tax_pct=Decimal("0.005000"),
         )
         buy1 = calculate_buy_from_amount(Decimal("10000000"), Decimal("1503"), fees=fees)
@@ -138,11 +138,11 @@ class TestPortfolioCalculator(unittest.TestCase):
 
         fees = FeeSettings(
             buy_fee_pct=Decimal("0.003712"),
-            sell_fee_pct=Decimal("0.003800"),
+            sell_fee_pct=Decimal("0.003812"),
             sell_tax_pct=Decimal("0.005000"),
         )
         tx1_fee = tx("1", "buy", "1500", "1000", 1, buy_fee="0.003712")
-        tx2_fee = tx("2", "sell", "1600", "400", 5, sell_fee="0.003800", sell_tax="0.005000")
+        tx2_fee = tx("2", "sell", "1600", "400", 5, sell_fee="0.003812", sell_tax="0.005000")
         pos_fee = calculate_position(
             symbol_id="1",
             ticker="فولاد",

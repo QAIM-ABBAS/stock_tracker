@@ -1,13 +1,9 @@
-"""API-level tests for the broker rules:
+"""API-level tests for transaction cash accounting.
 
-- A user must add at least one broker before they can buy or sell.
-- A sell may only use a broker the user bought that symbol from.
-- Deleting a broker referenced by a transaction is blocked.
-- All cash moves are fee-inclusive (buy debits cost + buy fee; sell credits
-  gross minus sell fee and tax).
-
-The in-memory SQLite database is built straight from the SQLAlchemy models, so
-the NOT NULL broker_id and RESTRICT FK constraints from the model apply here.
+- Buys and sells work without any broker setup.
+- All cash moves are fee-inclusive using the fixed default rates:
+  buy debits cost + buy fee; sell credits gross minus sell fee and tax.
+- A sell cannot exceed the shares held.
 """
 
 from __future__ import annotations
@@ -28,8 +24,6 @@ def _add_symbol(session_factory, ticker: str = "فولاد", price: str = "1500"
             .first()
         )
         if sym is None:
-            from sqlalchemy import select as sa_select
-
             sym = Symbol(
                 ticker=ticker,
                 name_fa="فولاد",
@@ -54,27 +48,19 @@ def _register(client) -> None:
         "/api/auth",
         json={
             "action": "register",
-            "email": "brokeruser@example.com",
-            "username": "brokeruser",
-            "fullName": "Broker User",
+            "email": "trader@example.com",
+            "username": "trader",
+            "fullName": "Trader User",
             "password": "password123",
         },
     )
 
 
-def _create_broker(client, name: str, buy_fee: str = "0.003712") -> str:
-    res = client.post(
-        "/api/brokers",
-        json={
-            "name": name,
-            "buyFeePct": buy_fee,
-            "sellFeePct": "0.003800",
-            "sellTaxPct": "0.005000",
-            "isDefault": False,
-        },
+def _fund(client, amount: str = "1000000") -> None:
+    client.post(
+        "/api/portfolio",
+        json={"action": "cash_adjust", "direction": "add", "amountToman": amount},
     )
-    assert res.status_code == 200, res.json()
-    return res.json()["broker"]["id"]
 
 
 def _cash_balance(client) -> Decimal:
@@ -82,122 +68,79 @@ def _cash_balance(client) -> Decimal:
     return Decimal(data["user"]["balance"])
 
 
-def test_broker_required_to_buy(client) -> None:
+def test_buy_and_sell_use_default_fees_without_broker(client) -> None:
     _register(client)
     symbol_id = _add_symbol(client.session_factory)
+    _fund(client)
 
-    # No brokers yet: buy must be rejected.
+    # Buy 100 shares at 1,500: cash debited = 150,000 + 0.3712% buy fee.
     res = client.post(
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "type": "buy",
-            "priceToman": "1500",
-            "shares": "100",
-        },
-    )
-    assert res.status_code == 400
-    assert "کارگزاری" in res.json()["error"] or "broker" in res.json()["error"].lower()
-
-    # Add a broker and fund the wallet, then the buy succeeds.
-    broker_id = _create_broker(client, "کارگزاری الف")
-    client.post(
-        "/api/portfolio",
-        json={"action": "cash_adjust", "direction": "add", "amountToman": "1000000"},
-    )
-
-    res = client.post(
-        "/api/transactions",
-        json={
-            "symbolId": symbol_id,
-            "brokerId": broker_id,
             "type": "buy",
             "priceToman": "1500",
             "shares": "100",
         },
     )
     assert res.status_code == 200, res.json()
-    # Cash debited = 100 * 1500 + buy fee (0.3712%) = 150556.80
-    balance = _cash_balance(client)
-    expected = Decimal("1000000") - Decimal("150000") - Decimal("150000") * Decimal("0.003712")
-    assert balance == expected, balance
-
-
-def test_sell_restricted_to_buy_broker(client) -> None:
-    _register(client)
-    symbol_id = _add_symbol(client.session_factory)
-    broker_a = _create_broker(client, "کارگزاری الف")
-    broker_b = _create_broker(client, "کارگزاری ب")
-    client.post(
-        "/api/portfolio",
-        json={"action": "cash_adjust", "direction": "add", "amountToman": "1000000"},
+    expected_after_buy = (
+        Decimal("1000000") - Decimal("150000") - Decimal("150000") * Decimal("0.003712")
     )
+    assert _cash_balance(client) == expected_after_buy
 
-    # Buy 100 shares only through broker A.
-    client.post(
-        "/api/transactions",
-        json={
-            "symbolId": symbol_id,
-            "brokerId": broker_a,
-            "type": "buy",
-            "priceToman": "1500",
-            "shares": "100",
-        },
-    )
-
-    # Selling through broker B (never bought from it) must be rejected.
+    # Sell 50 shares at 1,600: cash credited = 80,000 * (1 - 0.003812 - 0.005).
     res = client.post(
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "brokerId": broker_b,
-            "type": "sell",
-            "priceToman": "1600",
-            "shares": "50",
-        },
-    )
-    assert res.status_code == 400, res.json()
-
-    # Selling through broker A (the buy broker) succeeds and credits net proceeds.
-    res = client.post(
-        "/api/transactions",
-        json={
-            "symbolId": symbol_id,
-            "brokerId": broker_a,
             "type": "sell",
             "priceToman": "1600",
             "shares": "50",
         },
     )
     assert res.status_code == 200, res.json()
-    # Cash = 1,000,000 - 150,556.80 (buy) + 50*1600*(1 - 0.0038 - 0.005) (sell net)
-    expected = (
-        Decimal("1000000")
-        - Decimal("150000")
-        - Decimal("150000") * Decimal("0.003712")
-        + Decimal("80000") * (Decimal("1") - Decimal("0.0038") - Decimal("0.005"))
+    expected_after_sell = expected_after_buy + Decimal("80000") * (
+        Decimal("1") - Decimal("0.003812") - Decimal("0.005")
     )
-    assert _cash_balance(client) == expected, _cash_balance(client)
+    assert _cash_balance(client) == expected_after_sell
 
 
-def test_delete_broker_used_by_transaction_is_blocked(client) -> None:
+def test_sell_more_than_held_is_rejected(client) -> None:
     _register(client)
     symbol_id = _add_symbol(client.session_factory)
-    broker_id = _create_broker(client, "کارگزاری الف")
-    client.post(
-        "/api/portfolio",
-        json={"action": "cash_adjust", "direction": "add", "amountToman": "1000000"},
-    )
+    _fund(client)
     client.post(
         "/api/transactions",
         json={
             "symbolId": symbol_id,
-            "brokerId": broker_id,
             "type": "buy",
             "priceToman": "1500",
             "shares": "100",
         },
     )
 
-    res = client.delete(f"/api/brokers/{broker_id}")
+    res = client.post(
+        "/api/transactions",
+        json={
+            "symbolId": symbol_id,
+            "type": "sell",
+            "priceToman": "1600",
+            "shares": "150",
+        },
+    )
     assert res.status_code == 400, res.json()
+
+
+def test_acceptance_scenario_runs_without_broker(client) -> None:
+    _register(client)
+    _add_symbol(client.session_factory, ticker="فباهنر", price="1468")
+
+    res = client.post(
+        "/api/portfolio",
+        json={"action": "acceptance_scenario", "step": 3},
+    )
+    assert res.status_code == 200, res.json()
+    data = res.json()
+    assert len(data["positions"]) == 1
+    assert data["positions"][0]["ticker"] == "فباهنر"

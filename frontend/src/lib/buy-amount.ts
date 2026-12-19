@@ -8,9 +8,9 @@ import Decimal from "decimal.js";
  */
 
 export interface FeeConfig {
-  /** Broker buy commission as a decimal ratio (e.g. 0.003712 for 0.3712%). */
+  /** Buy commission as a decimal ratio (e.g. 0.003712 for 0.3712%). */
   buyFeePct: Decimal.Value;
-  /** Broker sell commission as a decimal ratio. */
+  /** Sell commission as a decimal ratio. */
   sellFeePct: Decimal.Value;
   /** Statutory sell tax as a decimal ratio. */
   sellTaxPct: Decimal.Value;

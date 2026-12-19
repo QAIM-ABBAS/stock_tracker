@@ -46,12 +46,6 @@ export function AppSidebar({
       icon: Layers,
       isActive: pathname === routes.transactions,
     },
-    {
-      to: routes.brokers,
-      label: t.navBrokers,
-      icon: Settings,
-      isActive: pathname === routes.brokers,
-    },
   ];
 
   return (

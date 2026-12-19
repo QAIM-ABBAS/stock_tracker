@@ -1,19 +1,17 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import Decimal from "decimal.js";
 import { X, Search, Calculator, AlertCircle, CheckCircle2 } from "lucide-react";
 import { JalaliDatePicker } from "./JalaliDatePicker";
 import { calculateBuyFromAmount } from "@/lib/buy-amount";
 import {
   formatToman,
   formatNumber,
-  formatPercent,
   normalizeNumericInput,
   normalizePersianText,
   toPersianDigits,
 } from "@/lib/format";
 import { gregorianToJalali } from "@/lib/jalali";
 import { translations, Language } from "@/i18n/translations";
-import type { BrokerDTO } from "@/types/api";
+import type { FeeRatesDTO } from "@/types/api";
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_SEARCH_CHARS = 2;
@@ -65,7 +63,6 @@ export interface EditableTransaction {
   shares: string;
   jalaliDateEn: string;
   note: string;
-  brokerId: string | null;
 }
 
 interface TransactionModalProps {
@@ -73,9 +70,8 @@ interface TransactionModalProps {
   onClose: () => void;
   onSubmitted: (updatedPortfolioState: unknown) => void;
   symbolsCatalog: SymbolOption[];
-  brokers: BrokerDTO[];
-  /** symbolId -> brokerIds used to buy that symbol (sells are restricted to these). */
-  buyBrokerIdsBySymbolId: Record<string, string[]>;
+  /** Fee/tax rates used by the live buy preview. */
+  fees: FeeRatesDTO;
   heldSharesBySymbolId: Record<string, string>;
   lang: Language;
   theme: "dark" | "light";
@@ -90,8 +86,7 @@ export function TransactionModal({
   onClose,
   onSubmitted,
   symbolsCatalog,
-  brokers,
-  buyBrokerIdsBySymbolId,
+  fees,
   heldSharesBySymbolId,
   lang,
   theme,
@@ -109,14 +104,12 @@ export function TransactionModal({
     defaultSymbolId || symbolsCatalog[0]?.id || ""
   );
   const [showSymbolDropdown, setShowSymbolDropdown] = useState(false);
-  const [showBrokerDropdown, setShowBrokerDropdown] = useState(false);
   const [priceInput, setPriceInput] = useState("1503");
   const [sharesInput, setSharesInput] = useState("1000");
   const [jalaliDate, setJalaliDate] = useState(todayJalali);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [selectedBrokerId, setSelectedBrokerId] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<SymbolOption[]>([]);
   const [selectedSymbolHint, setSelectedSymbolHint] = useState<SymbolOption | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -132,7 +125,6 @@ export function TransactionModal({
       setSharesInput(editTx.shares);
       setJalaliDate(editTx.jalaliDateEn || todayJalali);
       setNote(editTx.note || "");
-      setSelectedBrokerId(editTx.brokerId ?? null);
       setErrorMsg(null);
     } else if (defaultSymbolId) {
       setSelectedSymbolId(defaultSymbolId);
@@ -140,15 +132,9 @@ export function TransactionModal({
       if (sym) {
         setPriceInput(sym.lastTradePriceToman);
       }
-      // Default to the user's default broker for new buys
-      const defaultBroker = brokers.find((b) => b.isDefault);
-      setSelectedBrokerId(defaultBroker ? defaultBroker.id : null);
       setErrorMsg(null);
-    } else {
-      const defaultBroker = brokers.find((b) => b.isDefault);
-      setSelectedBrokerId(defaultBroker ? defaultBroker.id : null);
     }
-  }, [editTx, defaultSymbolId, open, symbolsCatalog, brokers, todayJalali]);
+  }, [editTx, defaultSymbolId, open, symbolsCatalog, todayJalali]);
 
   // Server-side symbol search: wait 300 ms after typing, cancel the previous
   // request, and skip queries shorter than the backend's minimum.
@@ -242,20 +228,6 @@ export function TransactionModal({
     [allSymbols, symbolsCatalog, selectedSymbolId]
   );
 
-  const selectedBroker = useMemo(
-    () => brokers.find((b) => b.id === selectedBrokerId),
-    [brokers, selectedBrokerId]
-  );
-  const selectedBrokerBuyFee: Decimal.Value = selectedBroker
-    ? (selectedBroker.buyFeePct || "0")
-    : "0";
-
-  // Sells are restricted to brokers the user already bought this symbol from.
-  const sellEligibleBrokerIds = useMemo(
-    () => (txType === "sell" ? (buyBrokerIdsBySymbolId[selectedSymbolId] || []) : []),
-    [txType, selectedSymbolId, buyBrokerIdsBySymbolId]
-  );
-
   const displayedSymbols = useMemo(() => {
     let list: SymbolOption[];
     if (trimmedSymbolQuery.length >= MIN_SEARCH_CHARS) {
@@ -291,15 +263,11 @@ export function TransactionModal({
 
     try {
       const total = Number(cleanShares) * Number(cleanPrice);
-      return calculateBuyFromAmount(
-        String(total),
-        cleanPrice,
-        { buyFeePct: selectedBrokerBuyFee, sellFeePct: 0, sellTaxPct: 0 }
-      );
+      return calculateBuyFromAmount(String(total), cleanPrice, fees);
     } catch {
       return null;
     }
-  }, [txType, priceInput, sharesInput, selectedBrokerBuyFee]);
+  }, [txType, priceInput, sharesInput, fees]);
 
   if (!open) return null;
 
@@ -312,20 +280,6 @@ export function TransactionModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-
-    // A broker is mandatory for every trade.
-    if (selectedBrokerId === null) {
-      setErrorMsg(t.brokerRequiredToTrade);
-      return;
-    }
-    // A sell may only go through a broker the user bought this symbol from.
-    if (txType === "sell") {
-      const eligible = sellEligibleBrokerIds;
-      if (eligible.length === 0 || !eligible.includes(selectedBrokerId)) {
-        setErrorMsg(t.sellBrokerRestriction);
-        return;
-      }
-    }
 
     if (insufficientCash) {
       setErrorMsg(
@@ -351,7 +305,6 @@ export function TransactionModal({
       const payload = {
         id: editTx?.id,
         symbolId: selectedSymbolId,
-        brokerId: selectedBrokerId,
         type: txType,
         priceToman: normalizeNumericInput(priceInput),
         shares: normalizeNumericInput(sharesInput),
@@ -575,117 +528,6 @@ export function TransactionModal({
                         </span>
                       </button>
                     ))
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Broker Selector */}
-            <div className="relative">
-              <label className="block text-xs font-medium mb-1.5 opacity-80">
-                {t.brokerLabel}
-              </label>
-              <div
-                onClick={() => setShowBrokerDropdown((s) => !s)}
-                className={`flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer ${
-                  isDark
-                    ? "bg-slate-950 border-slate-700"
-                    : "bg-slate-50 border-slate-300"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {selectedBrokerId !== null ? (
-                    <>
-                      <span className="font-bold text-purple-400">
-                        {brokers.find((b) => b.id === selectedBrokerId)?.name}
-                      </span>
-                      <span className="text-xs opacity-75">
-                        {lang === "fa"
-                          ? `خرید: ${formatPercent(new Decimal(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0").mul(100), lang, 4, false)}`
-                          : `Buy: ${formatPercent(new Decimal(brokers.find((b) => b.id === selectedBrokerId)?.buyFeePct || "0").mul(100), lang, 4, false)}`}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-purple-400 font-bold">
-                      {lang === "fa" ? "کارگزاری انتخاب نشده" : "No broker selected"}
-                    </span>
-                  )}
-                </div>
-                <span className="text-xs font-mono opacity-75">
-                  {t.selectBroker}
-                </span>
-              </div>
-
-              {showBrokerDropdown && (
-                <div
-                  className={`absolute z-40 mt-1 w-full rounded-xl border p-2 shadow-2xl max-h-60 overflow-y-auto ${
-                    isDark
-                      ? "bg-slate-900 border-slate-700"
-                      : "bg-white border-slate-200"
-                  }`}
-                >
-                  {(
-                    txType === "sell"
-                      ? brokers.filter((b) => sellEligibleBrokerIds.includes(b.id))
-                      : brokers
-                  ).map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedBrokerId(b.id);
-                        setShowBrokerDropdown(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition ${
-                        selectedBrokerId === b.id
-                          ? "bg-purple-500/20 font-bold"
-                          : ""
-                      } ${
-                        b.isDefault ? "border-l-2 border-purple-400" : ""
-                      }`}
-                    >
-                      <div>
-                        <span className={`font-bold ${b.isDefault ? "text-purple-400" : "text-emerald-400"}`}>
-                          {b.name}
-                        </span>
-                        {b.isDefault && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold ml-1">
-                            {lang === "fa" ? "پیش‌فرض" : "Default"}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs font-mono opacity-75">
-                        <span>
-                          {lang === "fa"
-                            ? `خرید: ${formatPercent(new Decimal(b.buyFeePct).mul(100), lang, 4, false)}`
-                            : `Buy: ${formatPercent(new Decimal(b.buyFeePct).mul(100), lang, 4, false)}`}
-                        </span>
-                        <span>
-                          {lang === "fa"
-                            ? `فروش: ${formatPercent(new Decimal(b.sellFeePct).mul(100), lang, 4, false)}`
-                            : `Sell: ${formatPercent(new Decimal(b.sellFeePct).mul(100), lang, 4, false)}`}
-                        </span>
-                        <span>
-                          {lang === "fa"
-                            ? `مالیت: ${formatPercent(new Decimal(b.sellTaxPct).mul(100), lang, 4, false)}`
-                            : `Tax: ${formatPercent(new Decimal(b.sellTaxPct).mul(100), lang, 4, false)}`}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                  {brokers.length === 0 && (
-                    <div className="px-3 py-2 text-xs opacity-60 text-center">
-                      {lang === "fa"
-                        ? "هیچ کارگزاری‌ای موجود نیست. ابتدا یک کارگزاری اضافه کنید."
-                        : "No brokers available. Add a broker first."}
-                    </div>
-                  )}
-                  {txType === "sell" && brokers.length > 0 && sellEligibleBrokerIds.length === 0 && (
-                    <div className="px-3 py-2 text-xs opacity-60 text-center">
-                      {lang === "fa"
-                        ? "هیچ کارگزاری معتبر برای فروش این نماد وجود ندارد. ابتدا این نماد را خریداری کنید."
-                        : "No eligible broker to sell this symbol. Buy this symbol through a broker first."}
-                    </div>
                   )}
                 </div>
               )}

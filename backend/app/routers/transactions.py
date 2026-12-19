@@ -12,9 +12,9 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import error, require_user
-from ..models import Broker, Symbol, Transaction, User
+from ..models import Symbol, Transaction, User
 from ..services.calculator import (
-    FeeSettings,
+    DEFAULT_FEES,
     InsufficientSharesError,
     TransactionRecord,
     calculate_buy_from_amount,
@@ -77,14 +77,6 @@ def create_transaction(
     shares_raw = normalize_numeric_input(str(body.get("shares") or ""))
     amount_raw = normalize_numeric_input(str(body.get("investedAmountToman") or ""))
     note = str(body.get("note") or "").strip()
-    broker_id_raw = body.get("brokerId")
-    if broker_id_raw in (None, ""):
-        return error(
-            400,
-            "انتخاب کارگزاری الزامی است. ابتدا یک کارگزاری اضافه کنید. / "
-            "A broker is required to trade. Add a broker first.",
-        )
-    broker_id = str(broker_id_raw).strip()
 
     if not symbol_id or not price_raw or Decimal(price_raw) <= 0:
         return error(
@@ -96,14 +88,6 @@ def create_transaction(
     if symbol is None:
         return error(404, "Symbol not found")
 
-    broker = (
-        db.execute(select(Broker).where(Broker.id == broker_id, Broker.user_id == user.id))
-        .scalars()
-        .first()
-    )
-    if broker is None:
-        return error(404, "Broker not found or does not belong to you.")
-
     try:
         tx_date = _parse_transaction_date(body.get("jalaliDate"), body.get("date"))
     except ValueError as exc:
@@ -114,15 +98,10 @@ def create_transaction(
     leftover_cash = Decimal("0")
 
     if tx_type == "buy":
-        buy_fees = FeeSettings(
-            buy_fee_pct=broker.buy_fee_pct,
-            sell_fee_pct=broker.sell_fee_pct,
-            sell_tax_pct=broker.sell_tax_pct,
-        )
         if amount_raw and Decimal(amount_raw) > 0 and (
             not shares_raw or body.get("inputMode") == "amount"
         ):
-            conversion = calculate_buy_from_amount(amount_raw, price_raw, fees=buy_fees)
+            conversion = calculate_buy_from_amount(amount_raw, price_raw, fees=DEFAULT_FEES)
             if conversion.shares <= 0:
                 return error(
                     400,
@@ -135,7 +114,7 @@ def create_transaction(
         elif shares_raw and Decimal(shares_raw) > 0:
             final_shares = Decimal(shares_raw).to_integral_value(rounding=ROUND_FLOOR)
             raw_cost = final_shares * Decimal(price_raw)
-            invested_input = raw_cost + (raw_cost * broker.buy_fee_pct)
+            invested_input = raw_cost + (raw_cost * DEFAULT_FEES.buy_fee_pct)
             leftover_cash = Decimal("0")
         else:
             return error(
@@ -176,20 +155,6 @@ def create_transaction(
         .all()
     )
 
-    # A sell may only use a broker the user bought this symbol from.
-    if tx_type == "sell":
-        eligible_broker_ids = {
-            tx.broker_id
-            for tx in existing_txs
-            if tx.type == "buy" and tx.broker_id is not None
-        }
-        if broker_id not in eligible_broker_ids:
-            return error(
-                400,
-                "فقط می‌توانید از کارگزاری‌ای که از آن این نماد را خریداری کرده‌اید، بفروشید. / "
-                "You can only sell this symbol through a broker you bought it from.",
-            )
-
     try:
         calculate_position(
             symbol_id=symbol.id,
@@ -203,19 +168,10 @@ def create_transaction(
                     price_toman=Decimal(price_raw),
                     shares=final_shares,
                     date=tx_date,
-                    # The pending transaction carries its broker's fee rates so the
-                    # position preview prices the sell fee-inclusive.
-                    buy_fee_pct=broker.buy_fee_pct,
-                    sell_fee_pct=broker.sell_fee_pct,
-                    sell_tax_pct=broker.sell_tax_pct,
                 )
             ],
             current_price_toman=symbol.last_trade_price_toman,
-            fees=FeeSettings(
-                buy_fee_pct=broker.buy_fee_pct,
-                sell_fee_pct=broker.sell_fee_pct,
-                sell_tax_pct=broker.sell_tax_pct,
-            ),
+            fees=DEFAULT_FEES,
         )
     except InsufficientSharesError as exc:
         return error(
@@ -231,7 +187,6 @@ def create_transaction(
         Transaction(
             user_id=user.id,
             symbol_id=symbol_id,
-            broker_id=broker.id if broker else None,
             type=tx_type,
             price_toman=Decimal(price_raw),
             shares=final_shares,
@@ -245,7 +200,7 @@ def create_transaction(
         user.balance = user.balance - invested_input
     elif tx_type == "sell":
         gross_proceeds = final_shares * Decimal(price_raw)
-        exit_rate = broker.sell_fee_pct + broker.sell_tax_pct
+        exit_rate = DEFAULT_FEES.total_exit_rate
         proceeds = gross_proceeds * (Decimal("1") - exit_rate)
         user.balance = user.balance + proceeds
     db.commit()
@@ -278,14 +233,6 @@ def update_transaction(
     shares_raw = normalize_numeric_input(str(body.get("shares") or ""))
     amount_raw = normalize_numeric_input(str(body.get("investedAmountToman") or ""))
     note = str(body.get("note") or "").strip()
-    broker_id_raw = body.get("brokerId")
-    if broker_id_raw in (None, ""):
-        return error(
-            400,
-            "انتخاب کارگزاری الزامی است. ابتدا یک کارگزاری اضافه کنید. / "
-            "A broker is required to trade. Add a broker first.",
-        )
-    broker_id = str(broker_id_raw).strip()
 
     existing_tx = (
         db.execute(
@@ -305,14 +252,6 @@ def update_transaction(
         .first()
     )
 
-    broker = (
-        db.execute(select(Broker).where(Broker.id == broker_id, Broker.user_id == user.id))
-        .scalars()
-        .first()
-    )
-    if broker is None:
-        return error(404, "Broker not found or does not belong to you.")
-
     try:
         tx_date = _parse_transaction_date(
             body.get("jalaliDate"),
@@ -329,24 +268,18 @@ def update_transaction(
     # amount it consumed (cost including buy fee), a sell takes back the net proceeds
     # it added (gross minus sell fee and tax).
     old_type = existing_tx.type
-    old_broker = existing_tx.broker
     old_invested = Decimal(str(existing_tx.invested_amount_input_toman or 0))
-    if old_type == "sell" and old_broker is not None:
+    if old_type == "sell":
         old_gross = Decimal(str(existing_tx.shares)) * Decimal(str(existing_tx.price_toman))
-        old_exit_rate = old_broker.sell_fee_pct + old_broker.sell_tax_pct
+        old_exit_rate = DEFAULT_FEES.total_exit_rate
         old_proceeds = old_gross * (Decimal("1") - old_exit_rate)
     else:
         old_proceeds = Decimal("0")
     released_cash = old_invested if old_type == "buy" else -old_proceeds
     available_cash = user.balance + released_cash
 
-    buy_fees = FeeSettings(
-        buy_fee_pct=broker.buy_fee_pct,
-        sell_fee_pct=broker.sell_fee_pct,
-        sell_tax_pct=broker.sell_tax_pct,
-    )
     if tx_type == "buy" and body.get("inputMode") == "amount" and amount_raw and Decimal(amount_raw) > 0:
-        conversion = calculate_buy_from_amount(amount_raw, price_raw, fees=buy_fees)
+        conversion = calculate_buy_from_amount(amount_raw, price_raw, fees=DEFAULT_FEES)
         final_shares = conversion.shares
         invested_input = conversion.cost_with_fees_toman
         leftover_cash = conversion.leftover_cash_toman
@@ -366,7 +299,7 @@ def update_transaction(
                 leftover_cash = existing_tx.leftover_cash_toman or Decimal("0")
             else:
                 raw_cost = final_shares * Decimal(price_raw)
-                invested_input = raw_cost + (raw_cost * broker.buy_fee_pct)
+                invested_input = raw_cost + (raw_cost * DEFAULT_FEES.buy_fee_pct)
                 leftover_cash = Decimal("0")
         else:
             invested_input = None
@@ -392,20 +325,6 @@ def update_transaction(
         .all()
     )
 
-    # A sell may only use a broker the user bought this symbol from.
-    if tx_type == "sell":
-        eligible_broker_ids = {
-            tx.broker_id
-            for tx in all_symbol_txs
-            if tx.type == "buy" and tx.broker_id is not None
-        }
-        if broker_id not in eligible_broker_ids:
-            return error(
-                400,
-                "فقط می‌توانید از کارگزاری‌ای که از آن این نماد را خریداری کرده‌اید، بفروشید. / "
-                "You can only sell this symbol through a broker you bought it from.",
-            )
-
     records = []
     for tx in all_symbol_txs:
         if tx.id == tx_id:
@@ -416,10 +335,6 @@ def update_transaction(
                     price_toman=Decimal(price_raw),
                     shares=final_shares,
                     date=tx_date,
-                    # The pending transaction carries its broker's fee rates.
-                    buy_fee_pct=broker.buy_fee_pct,
-                    sell_fee_pct=broker.sell_fee_pct,
-                    sell_tax_pct=broker.sell_tax_pct,
                 )
             )
         else:
@@ -433,7 +348,7 @@ def update_transaction(
             current_price_toman=(
                 symbol.last_trade_price_toman if symbol else Decimal(price_raw)
             ),
-            fees=buy_fees,
+            fees=DEFAULT_FEES,
         )
     except InsufficientSharesError as exc:
         return error(
@@ -447,7 +362,6 @@ def update_transaction(
     existing_tx.type = tx_type
     existing_tx.price_toman = Decimal(price_raw)
     existing_tx.shares = final_shares
-    existing_tx.broker_id = broker.id
     existing_tx.invested_amount_input_toman = invested_input
     existing_tx.leftover_cash_toman = leftover_cash
     existing_tx.date = tx_date
@@ -459,7 +373,7 @@ def update_transaction(
         user.balance = available_cash - invested_input
     elif tx_type == "sell":
         gross_proceeds = final_shares * Decimal(price_raw)
-        exit_rate = broker.sell_fee_pct + broker.sell_tax_pct
+        exit_rate = DEFAULT_FEES.total_exit_rate
         user.balance = available_cash + gross_proceeds * (Decimal("1") - exit_rate)
     else:
         user.balance = available_cash
@@ -528,9 +442,9 @@ def delete_transaction(
     # Refund cash if deleting a buy or sell
     if existing_tx.type == "buy" and existing_tx.invested_amount_input_toman:
         user.balance = user.balance + Decimal(str(existing_tx.invested_amount_input_toman))
-    elif existing_tx.type == "sell" and existing_tx.broker is not None:
+    elif existing_tx.type == "sell":
         gross_proceeds = Decimal(str(existing_tx.shares)) * Decimal(str(existing_tx.price_toman))
-        exit_rate = existing_tx.broker.sell_fee_pct + existing_tx.broker.sell_tax_pct
+        exit_rate = DEFAULT_FEES.total_exit_rate
         proceeds = gross_proceeds * (Decimal("1") - exit_rate)
         user.balance = user.balance - proceeds
     db.commit()

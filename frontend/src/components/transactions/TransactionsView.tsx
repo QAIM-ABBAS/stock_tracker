@@ -78,7 +78,6 @@ export function TransactionsView({
       shares: tx.shares,
       jalaliDateEn: tx.jalaliDateEn,
       note: tx.note,
-      brokerId: tx.brokerId ?? null,
     });
 
   const selectClass = `w-full rounded-lg border px-3 py-2 text-xs sm:w-auto sm:py-1.5 ${

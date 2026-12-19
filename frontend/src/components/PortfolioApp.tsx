@@ -9,7 +9,6 @@ import type { Theme } from "@/types/ui";
 import { Dashboard } from "./dashboard";
 import { StockDetailView } from "./stock-detail/StockDetailView";
 import { TransactionsView } from "./transactions/TransactionsView";
-import { BrokersView } from "./brokers/BrokersView";
 import { SettingsView } from "./settings/SettingsView";
 import { AppHeader } from "./layout/AppHeader";
 import { AppSidebar } from "./layout/AppSidebar";
@@ -60,10 +59,6 @@ export function PortfolioApp() {
     deleteTransaction,
     saveSettings,
     changePassword,
-    createBroker,
-    updateBroker,
-    deleteBroker,
-    setDefaultBroker,
     login,
     register,
     logout,
@@ -99,17 +94,6 @@ export function PortfolioApp() {
     const map: Record<string, string> = {};
     portfolio?.positions.forEach((p) => {
       map[p.symbolId] = p.sharesHeld;
-    });
-    return map;
-  }, [portfolio]);
-
-  // symbolId -> brokerIds used to buy that symbol (sells are restricted to these).
-  const buyBrokerIdsBySymbolId = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    portfolio?.transactions.forEach((tx) => {
-      if (tx.type === "buy" && tx.brokerId != null) {
-        (map[tx.symbolId] ??= []).push(tx.brokerId);
-      }
     });
     return map;
   }, [portfolio]);
@@ -243,21 +227,6 @@ export function PortfolioApp() {
           />
 
           <Route
-            path={routes.brokers}
-            element={
-              <BrokersView
-                brokers={portfolio.brokers}
-                lang={lang}
-                theme={theme}
-                onCreate={createBroker}
-                onUpdate={updateBroker}
-                onDelete={deleteBroker}
-                onSetDefault={setDefaultBroker}
-              />
-            }
-          />
-
-          <Route
             path={routes.settings}
             element={
               <SettingsView
@@ -297,8 +266,7 @@ export function PortfolioApp() {
           );
         }}
         symbolsCatalog={portfolio.symbolsCatalog}
-        brokers={portfolio.brokers}
-        buyBrokerIdsBySymbolId={buyBrokerIdsBySymbolId}
+        fees={portfolio.fees}
         heldSharesBySymbolId={heldSharesBySymbolId}
         lang={lang}
         theme={theme}
