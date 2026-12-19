@@ -39,10 +39,13 @@ with PostgreSQL and the frontend, and runs a healthcheck against `/api/health`.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET/POST | `/api/auth` | `login`, `register`, `logout`, `refresh`, `change_password` |
+| GET | `/api/auth` | session state |
+| POST | `/api/auth/{register,login,logout,refresh,change-password}` | register, login, logout, refresh token, change password |
 | GET | `/api/portfolio` | `?refresh=true` re-fetches TSETMC quotes |
-| POST | `/api/portfolio` | `cash_adjust`, `acceptance_scenario` |
-| POST/PUT/DELETE | `/api/transactions` | create, edit, delete; buys spend the cash wallet, sells credit it |
+| POST | `/api/portfolio/{cash-adjust,add-cash}` | cash wallet adjustment (`direction: add\|deduct`), legacy deposit-only `add-cash` |
+| POST | `/api/transactions/create` | create a transaction; buys spend the cash wallet, sells credit it |
+| PUT | `/api/transactions/update` | edit a transaction and re-apply its cash effect |
+| DELETE | `/api/transactions/delete` | delete a transaction (`?id=`) and refund/claw back cash |
 | GET | `/api/symbols` | `?q=` search over ticker/name columns (min 2 chars, `LIMIT 20`, database only) |
 | GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock chart; cached in `symbol_daily_prices` per trading day |
 | PUT | `/api/settings` | language, theme, market hours |
@@ -78,7 +81,7 @@ financial code.
 
 `users.balance` is the user's uninvested budget. It is the only source of funds for buys:
 
-- `POST /api/portfolio {"action": "cash_adjust", "direction": "add"|"deduct"}` tops up or
+- `POST /api/portfolio/cash-adjust {"direction": "add"|"deduct", "amountToman": "..."}` tops up or
   withdraws; a withdrawal above the balance is rejected with 400.
 - A buy (share-count or legacy amount mode) is rejected with 400 when its cost exceeds the
   balance, and otherwise deducts exactly that cost.

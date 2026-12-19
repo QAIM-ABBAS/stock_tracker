@@ -72,11 +72,10 @@ export function CashModal({
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/portfolio", {
+      const res = await fetch("/api/portfolio/cash-adjust", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "cash_adjust",
           direction: mode,
           amountToman: cleanAmount,
         }),

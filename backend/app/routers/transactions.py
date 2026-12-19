@@ -1,4 +1,4 @@
-"""Transaction log endpoints: /api/transactions (POST / PUT / DELETE)."""
+"""Transaction log endpoints: /api/transactions/create|update|delete."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def _user_payload(user: User) -> dict[str, Any]:
     }
 
 
-@router.post("")
+@router.post("/create")
 def create_transaction(
     request: Request,
     body: Optional[dict[str, Any]] = Body(default=None),
@@ -219,7 +219,7 @@ def _fixed0(value: Decimal) -> str:
     return str(value.to_integral_value(rounding=ROUND_FLOOR))
 
 
-@router.put("")
+@router.put("/update")
 def update_transaction(
     request: Request,
     body: Optional[dict[str, Any]] = Body(default=None),
@@ -386,7 +386,7 @@ def update_transaction(
     }
 
 
-@router.delete("")
+@router.delete("/delete")
 def delete_transaction(
     request: Request,
     id: str = "",  # noqa: A002 - matches the query parameter name used by the UI

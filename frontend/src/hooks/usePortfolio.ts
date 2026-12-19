@@ -119,7 +119,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   const deleteTransaction = useCallback(
     async (id: string) => {
       const res = await sendJson<PortfolioApiResponse>(
-        `/api/transactions?id=${id}`,
+        `/api/transactions/delete?id=${id}`,
         "DELETE"
       );
       if (res.ok && res.data) {
@@ -161,11 +161,14 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
-      const res = await sendJson<{ error?: string }>("/api/auth", "POST", {
-        action: "change_password",
-        currentPassword,
-        newPassword,
-      });
+      const res = await sendJson<{ error?: string }>(
+        "/api/auth/change-password",
+        "POST",
+        {
+          currentPassword,
+          newPassword,
+        }
+      );
       if (res.ok) {
         notify(
           lang === "fa"
@@ -183,8 +186,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   /** Returns an error message on failure, or `null` when the session started. */
   const login = useCallback(
     async (identifier: string, password: string) => {
-      const res = await sendJson<{ error?: string }>("/api/auth", "POST", {
-        action: "login",
+      const res = await sendJson<{ error?: string }>("/api/auth/login", "POST", {
         identifier,
         password,
       });
@@ -200,10 +202,11 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   /** Returns an error message on failure, or `null` when the account was created. */
   const register = useCallback(
     async (input: RegisterInput) => {
-      const res = await sendJson<{ error?: string }>("/api/auth", "POST", {
-        action: "register",
-        ...input,
-      });
+      const res = await sendJson<{ error?: string }>(
+        "/api/auth/register",
+        "POST",
+        input
+      );
       if (!res.ok) {
         return apiErrorMessage(res.data, "Authentication failed");
       }
@@ -214,7 +217,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   );
 
   const logout = useCallback(async () => {
-    await sendJson("/api/auth", "POST", { action: "logout" });
+    await sendJson("/api/auth/logout", "POST");
     setIsUnauthenticated(true);
     setPortfolio(null);
   }, []);

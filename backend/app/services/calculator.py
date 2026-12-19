@@ -453,5 +453,3 @@ def calculate_portfolio(
         worst_performer=worst_performer,
         positions=positions,
     )
-
-

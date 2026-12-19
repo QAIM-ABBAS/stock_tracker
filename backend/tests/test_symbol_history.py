@@ -28,9 +28,8 @@ def _today():
 
 def _register(client) -> str:
     client.post(
-        "/api/auth",
+        "/api/auth/register",
         json={
-            "action": "register",
             "email": "history@example.com",
             "username": "historyuser",
             "fullName": "History User",

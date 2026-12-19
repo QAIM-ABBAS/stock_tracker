@@ -45,9 +45,8 @@ def _add_symbol(session_factory, ticker: str = "فولاد", price: str = "1500"
 
 def _register(client) -> None:
     client.post(
-        "/api/auth",
+        "/api/auth/register",
         json={
-            "action": "register",
             "email": "trader@example.com",
             "username": "trader",
             "fullName": "Trader User",
@@ -58,8 +57,8 @@ def _register(client) -> None:
 
 def _fund(client, amount: str = "1000000") -> None:
     client.post(
-        "/api/portfolio",
-        json={"action": "cash_adjust", "direction": "add", "amountToman": amount},
+        "/api/portfolio/cash-adjust",
+        json={"direction": "add", "amountToman": amount},
     )
 
 
@@ -75,7 +74,7 @@ def test_buy_and_sell_use_default_fees_without_broker(client) -> None:
 
     # Buy 100 shares at 1,500: cash debited = 150,000 + 0.3712% buy fee.
     res = client.post(
-        "/api/transactions",
+        "/api/transactions/create",
         json={
             "symbolId": symbol_id,
             "type": "buy",
@@ -91,7 +90,7 @@ def test_buy_and_sell_use_default_fees_without_broker(client) -> None:
 
     # Sell 50 shares at 1,600: cash credited = 80,000 * (1 - 0.003812 - 0.005).
     res = client.post(
-        "/api/transactions",
+        "/api/transactions/create",
         json={
             "symbolId": symbol_id,
             "type": "sell",
@@ -111,7 +110,7 @@ def test_sell_more_than_held_is_rejected(client) -> None:
     symbol_id = _add_symbol(client.session_factory)
     _fund(client)
     client.post(
-        "/api/transactions",
+        "/api/transactions/create",
         json={
             "symbolId": symbol_id,
             "type": "buy",
@@ -121,7 +120,7 @@ def test_sell_more_than_held_is_rejected(client) -> None:
     )
 
     res = client.post(
-        "/api/transactions",
+        "/api/transactions/create",
         json={
             "symbolId": symbol_id,
             "type": "sell",
@@ -130,17 +129,3 @@ def test_sell_more_than_held_is_rejected(client) -> None:
         },
     )
     assert res.status_code == 400, res.json()
-
-
-def test_acceptance_scenario_runs_without_broker(client) -> None:
-    _register(client)
-    _add_symbol(client.session_factory, ticker="فباهنر", price="1468")
-
-    res = client.post(
-        "/api/portfolio",
-        json={"action": "acceptance_scenario", "step": 3},
-    )
-    assert res.status_code == 200, res.json()
-    data = res.json()
-    assert len(data["positions"]) == 1
-    assert data["positions"][0]["ticker"] == "فباهنر"

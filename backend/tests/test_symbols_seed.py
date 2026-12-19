@@ -262,9 +262,8 @@ def test_symbols_endpoint_uses_seeded_rows_without_live_search(client, monkeypat
         session.close()
 
     client.post(
-        "/api/auth",
+        "/api/auth/register",
         json={
-            "action": "register",
             "email": "symuser@example.com",
             "username": "symuser",
             "fullName": "Symbol User",
@@ -281,9 +280,8 @@ def test_symbols_endpoint_uses_seeded_rows_without_live_search(client, monkeypat
 
 def _register(client, username: str = "searcher") -> None:
     res = client.post(
-        "/api/auth",
+        "/api/auth/register",
         json={
-            "action": "register",
             "email": f"{username}@example.com",
             "username": username,
             "fullName": "Search User",

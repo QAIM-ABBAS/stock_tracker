@@ -59,9 +59,11 @@ nginx at `/healthz`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET/POST | `/api/auth` | session state, login, register, logout, refresh, change password |
-| GET/POST | `/api/portfolio` | portfolio state; cash balance adjustment, acceptance scenario |
-| POST/PUT/DELETE | `/api/transactions` | transaction log with share-count validation |
+| GET | `/api/auth` | session state |
+| POST | `/api/auth/{register,login,logout,refresh,change-password}` | account and session actions |
+| GET | `/api/portfolio` | portfolio state; `?refresh=true` re-fetches TSETMC quotes |
+| POST | `/api/portfolio/{cash-adjust,add-cash}` | cash wallet adjustment |
+| POST/PUT/DELETE | `/api/transactions/{create,update,delete}` | transaction log with share-count validation |
 | GET | `/api/symbols` | `?q=` symbol search over ticker and names (min 2 chars, 20 results; database only, table seeded on first run) |
 | GET | `/api/symbols/{id}/history` | `?range=1m\|3m\|6m\|1y` daily closes for the stock detail growth chart (cached per trading day) |
 | PUT | `/api/settings` | language, theme, market hours |
