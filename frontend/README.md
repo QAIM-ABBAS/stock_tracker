@@ -18,13 +18,15 @@ frontend/
 │   ├── components/
 │   │   ├── PortfolioApp.tsx         # Main application shell & 5 views
 │   │   ├── PortfolioCharts.tsx      # 4 RTL-aware Recharts components
-│   │   ├── TransactionModal.tsx     # Buy/Sell modal (share count only) with cash guard
+│   │   ├── transactions/
+│   │   │   ├── TransactionPage.tsx  # Buy/Sell page (create/edit) with cash guard
+│   │   │   └── TransactionsView.tsx # Transaction log with edit/delete
 │   │   ├── CashModal.tsx            # Deposit/withdraw the uninvested cash wallet
 │   │   └── JalaliDatePicker.tsx     # Interactive Shamsi calendar datepicker
 │   ├── lib/
 │   │   ├── format.ts                # Toman formatting & Persian/English digit conversion
 │   │   ├── jalali.ts                # Jalali (Shamsi) <-> Gregorian conversion (jalaali-js)
-│   │   └── buy-amount.ts            # Client-side buy cost preview for the transaction modal
+│   │   └── buy-amount.ts            # Client-side buy cost preview for the transaction page
 │   ├── i18n/
 │   │   └── translations.ts          # Full Persian (fa) and English (en) dictionary
 │   └── types/

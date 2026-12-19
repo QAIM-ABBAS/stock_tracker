@@ -15,7 +15,7 @@ import { AppSidebar } from "./layout/AppSidebar";
 import { MobileNav } from "./layout/MobileNav";
 import { AuthScreen } from "./auth/AuthScreen";
 import { LoadingScreen } from "./loading/LoadingScreen";
-import { TransactionModal, EditableTransaction } from "./TransactionModal";
+import { TransactionPage, EditableTransaction } from "./transactions/TransactionPage";
 import { CashModal } from "./CashModal";
 
 /**
@@ -34,12 +34,17 @@ export function PortfolioApp() {
   // The open symbol (if any) is part of the URL: /stocks/:symbolId
   const stockMatch = useMatch("/stocks/:symbolId");
   const openSymbolId = stockMatch?.params.symbolId ?? null;
+  // Buy / Sell form routes: /transactions/new and /transactions/:txId/edit
+  const editTxMatch = useMatch("/transactions/:txId/edit");
+  const editTxId = editTxMatch?.params.txId ?? null;
+  const isEditTransactionRoute = editTxId !== null;
+  const newTxSymbolId = useMemo(
+    () => new URLSearchParams(location.search).get("symbol"),
+    [location.search]
+  );
 
-  // Modal & toast state
-  const [txModalOpen, setTxModalOpen] = useState(false);
+  // Toast and cash-wallet modal state
   const [cashModalOpen, setCashModalOpen] = useState(false);
-  const [editTx, setEditTx] = useState<EditableTransaction | null>(null);
-  const [txDefaultSymbolId, setTxDefaultSymbolId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const notify = useCallback((msg: string) => {
@@ -55,6 +60,7 @@ export function PortfolioApp() {
     transactions,
     transactionsTotal,
     transactionsLoading,
+    transactionsLoaded,
     refresh,
     apply,
     loadMorePositions,
@@ -72,11 +78,43 @@ export function PortfolioApp() {
 
   const sessionReady = !loading && !isUnauthenticated && portfolio !== null;
 
-  // Fetch the transaction log only while the user is on the transaction page.
+  // Fetch the transaction log while on the transaction log or the edit page.
   useEffect(() => {
-    if (!sessionReady || !isTransactionsRoute) return;
+    if (!sessionReady || (!isTransactionsRoute && !isEditTransactionRoute)) return;
     void loadTransactions();
-  }, [sessionReady, isTransactionsRoute, loadTransactions]);
+  }, [sessionReady, isTransactionsRoute, isEditTransactionRoute, loadTransactions]);
+
+  // The edit page resolves its row from navigation state (set by the log's edit
+  // button) or from the loaded transaction list for direct links.
+  const editTx = useMemo<EditableTransaction | null>(() => {
+    if (!editTxId) return null;
+    const stateTx = (location.state as { tx?: EditableTransaction } | null)?.tx;
+    if (stateTx && stateTx.id === editTxId) return stateTx;
+    const row = transactions.find((tx) => tx.id === editTxId);
+    if (!row) return null;
+    return {
+      id: row.id,
+      symbolId: row.symbolId,
+      ticker: row.ticker,
+      type: row.type,
+      priceToman: row.priceToman,
+      shares: row.shares,
+      jalaliDateEn: row.jalaliDateEn,
+      note: row.note,
+    };
+  }, [editTxId, location.state, transactions]);
+
+  const handleTransactionSubmitted = useCallback(
+    (updated: PortfolioApiResponse) => {
+      apply(updated);
+      notify(
+        lang === "fa"
+          ? "تراکنش با موفقیت ثبت شد و موقعیت‌ها بازمحاسبه شدند."
+          : "Transaction recorded and positions recomputed."
+      );
+    },
+    [apply, lang, notify]
+  );
 
   const isDark = theme === "dark";
 
@@ -103,7 +141,7 @@ export function PortfolioApp() {
     return portfolio.positions[0];
   }, [portfolio, openSymbolId]);
 
-  // Held shares map for TransactionModal
+  // Held shares map for the Buy / Sell transaction page
   const heldSharesBySymbolId = useMemo(() => {
     const map: Record<string, string> = {};
     portfolio?.positions.forEach((p) => {
@@ -153,11 +191,10 @@ export function PortfolioApp() {
         refreshingQuotes={refreshingQuotes}
         onRefresh={() => refresh(true)}
         onAddTransaction={() => {
-          setEditTx(null);
-          setTxDefaultSymbolId(
-            openSymbolId ?? portfolio.positions[0]?.symbolId ?? null
-          );
-          setTxModalOpen(true);
+          const target = openSymbolId
+            ? `${routes.newTransaction}?symbol=${encodeURIComponent(openSymbolId)}`
+            : routes.newTransaction;
+          navigate(target);
         }}
         onOpenCashModal={() => setCashModalOpen(true)}
         onToggleLang={toggleLang}
@@ -228,14 +265,55 @@ export function PortfolioApp() {
                 onOpenStockDetail={(symbolId) =>
                   navigate(routes.stockDetail(symbolId))
                 }
-                onEditTransaction={(tx) => {
-                  setEditTx(tx);
-                  setTxModalOpen(true);
-                }}
+                onEditTransaction={(tx) =>
+                  navigate(routes.editTransaction(tx.id), { state: { tx } })
+                }
                 onDeleteTransaction={deleteTransaction}
                 onLoadMore={loadMoreTransactions}
                 onReset={resetTransactions}
               />
+            }
+          />
+
+          <Route
+            path={routes.newTransaction}
+            element={
+              <TransactionPage
+                key={`new-${newTxSymbolId ?? ""}`}
+                onDone={() => navigate(routes.transactions)}
+                onSubmitted={handleTransactionSubmitted}
+                symbolsCatalog={portfolio.symbolsCatalog}
+                fees={portfolio.fees}
+                heldSharesBySymbolId={heldSharesBySymbolId}
+                lang={lang}
+                theme={theme}
+                defaultSymbolId={newTxSymbolId}
+                availableCashToman={portfolio.user.balance}
+              />
+            }
+          />
+
+          <Route
+            path="/transactions/:txId/edit"
+            element={
+              editTx ? (
+                <TransactionPage
+                  key={`edit-${editTx.id}`}
+                  onDone={() => navigate(routes.transactions)}
+                  onSubmitted={handleTransactionSubmitted}
+                  symbolsCatalog={portfolio.symbolsCatalog}
+                  fees={portfolio.fees}
+                  heldSharesBySymbolId={heldSharesBySymbolId}
+                  lang={lang}
+                  theme={theme}
+                  editTx={editTx}
+                  availableCashToman={portfolio.user.balance}
+                />
+              ) : !transactionsLoaded || transactionsLoading ? (
+                <InlineLoader />
+              ) : (
+                <Navigate to={routes.transactions} replace />
+              )
             }
           />
 
@@ -261,32 +339,6 @@ export function PortfolioApp() {
         theme={theme}
         username={portfolio.user.username}
         onLogout={logout}
-      />
-
-      {/* Buy / Sell Transaction Modal */}
-      <TransactionModal
-        open={txModalOpen}
-        onClose={() => {
-          setTxModalOpen(false);
-          setEditTx(null);
-        }}
-        onSubmitted={(updated) => {
-          apply(updated as PortfolioApiResponse);
-          if (isTransactionsRoute) void loadTransactions();
-          notify(
-            lang === "fa"
-              ? "تراکنش با موفقیت ثبت شد و موقعیت‌ها بازمحاسبه شدند."
-              : "Transaction recorded and positions recomputed."
-          );
-        }}
-        symbolsCatalog={portfolio.symbolsCatalog}
-        fees={portfolio.fees}
-        heldSharesBySymbolId={heldSharesBySymbolId}
-        lang={lang}
-        theme={theme}
-        editTx={editTx}
-        defaultSymbolId={txDefaultSymbolId}
-        availableCashToman={portfolio.user.balance}
       />
 
       {/* Cash Wallet Modal */}

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Edit3, Trash2 } from "lucide-react";
 import { formatToman, formatNumber } from "@/lib/format";
 import { translations, Language } from "@/i18n/translations";
-import type { EditableTransaction } from "@/components/TransactionModal";
+import type { EditableTransaction } from "./TransactionPage";
 import type { EnrichedPositionDTO, TransactionDTO } from "@/types/api";
 import type { Theme } from "@/types/ui";
 import { DashboardCard } from "@/components/dashboard/cards/DashboardCard";

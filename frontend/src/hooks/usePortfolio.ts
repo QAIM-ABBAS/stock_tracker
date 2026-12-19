@@ -36,6 +36,8 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
   const [transactions, setTransactions] = useState<TransactionDTO[]>([]);
   const [transactionsTotal, setTransactionsTotal] = useState(0);
   const [transactionsLoading, setTransactionsLoading] = useState(false);
+  /** True once the first transaction-log page has been fetched at least once. */
+  const [transactionsLoaded, setTransactionsLoaded] = useState(false);
 
   const apply = useCallback((data: PortfolioApiResponse) => {
     setPortfolio(data);
@@ -102,6 +104,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
       setTransactions(res.data.transactions);
       setTransactionsTotal(res.data.transactionsTotal);
     }
+    setTransactionsLoaded(true);
     setTransactionsLoading(false);
   }, []);
 
@@ -244,6 +247,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     setPortfolio(null);
     setTransactions([]);
     setTransactionsTotal(0);
+    setTransactionsLoaded(false);
   }, []);
 
   return {
@@ -254,6 +258,7 @@ export function usePortfolio(lang: Language, notify: (msg: string) => void) {
     transactions,
     transactionsTotal,
     transactionsLoading,
+    transactionsLoaded,
     refresh,
     apply,
     loadMorePositions,

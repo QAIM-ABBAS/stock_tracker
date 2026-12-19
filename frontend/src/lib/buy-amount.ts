@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 
 /**
  * Browser-side buy cost helper, used only for the live preview inside
- * `TransactionModal`. The authoritative numbers are always recomputed by the FastAPI
+ * `TransactionPage`. The authoritative numbers are always recomputed by the FastAPI
  * backend on submit (`backend/app/services/calculator.py`), so this file intentionally
  * contains nothing else from the old calculator module.
  */
